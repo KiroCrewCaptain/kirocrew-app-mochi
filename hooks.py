@@ -1224,20 +1224,38 @@ def _defer_policy_refresh(ctx: Any) -> None:
                 ],
             )
             if _runtime is not None:
-                _runtime._log_activity(
-                    "system",
-                    "MCP access settings did not reach Mochi's agents, so background "
-                    "checks are paused until the next settings save or restart",
-                )
+                _runtime._log_activity("system", _held_notice(str(exc)))
         else:
             _policy_refused = ""
 
     _policy_refresh = asyncio.get_running_loop().create_task(_refresh())
 
 
+def _held_notice(reason: str) -> str:
+    """The activity-log line for a rewrite that did not land, with what resumes it."""
+    if "not_enabled" in reason:
+        # The gateway rewrites an app's agents only while its record of the owner's
+        # enable stands; a Mochi turned on before Kiro Crew recorded that has none.
+        return (
+            "Kiro Crew has no record of Mochi being turned on, so its MCP access "
+            "settings could not reach its agents and background checks are paused. "
+            "Turn Mochi off and on again in Apps to resume them."
+        )
+    return (
+        "MCP access settings did not reach Mochi's agents, so background checks are "
+        "paused until a restart, turning Mochi off and on, or a change to its MCP or "
+        "appearance settings"
+    )
+
+
 def note_policy_in_force() -> None:
-    """Record that a later write put the MCP reach policy in force (a settings save)."""
+    """Record that a later rewrite put the MCP reach policy in force (a settings save).
+
+    It supersedes a start's rewrite still pending, which is cancelled, so a later
+    failure of that one cannot hold background work the save already released.
+    """
     global _policy_refused
+    _cancel_policy_refresh()
     _policy_refused = ""
 
 

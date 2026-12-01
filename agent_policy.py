@@ -235,27 +235,24 @@ def write_policy(
     data_dir: Path,
     settings: dict[str, Any],
     ambient: Mapping[str, list[str]] | None = None,
-) -> tuple[dict[str, Any], bool]:
-    """Persist the policy where the gateway's agent writer reads it.
+) -> dict[str, Any]:
+    """Persist the policy where the gateway's agent writer reads it; return it.
 
-    Returns the policy and whether the file changed: an unchanged file is the one
-    the gateway's last write of the agents already applied. Blocking file I/O.
+    A file that already holds the same policy is left as it is. Blocking file I/O.
     """
     policy = build_policy(settings, data_dir, ambient)
     body = json.dumps(policy, indent=2) + "\n"
     path = policy_path(data_dir)
     try:
-        changed = path.read_text(encoding="utf-8") != body
+        unchanged = path.read_text(encoding="utf-8") == body
     except (OSError, UnicodeDecodeError):
-        changed = True
-    if changed:
+        unchanged = False
+    if not unchanged:
         atomic_write(path, body)
-    return policy, changed
+    return policy
 
 
-async def write_policy_async(
-    ctx: Any, data_dir: Path, settings: dict[str, Any]
-) -> tuple[dict[str, Any], bool]:
+async def write_policy_async(ctx: Any, data_dir: Path, settings: dict[str, Any]) -> dict[str, Any]:
     """:func:`write_policy` with the inventory's tool lists, the write off the loop."""
     ambient = await inventory_tools(ctx)
     return await asyncio.to_thread(write_policy, data_dir, settings, ambient)
@@ -326,6 +323,6 @@ async def apply_policy(ctx: Any, data_dir: Path, settings: dict[str, Any]) -> di
     :func:`refresh_agents` does. Not for the app's own enable hook, which defers
     the refresh (``hooks.on_startup``).
     """
-    policy, _changed = await write_policy_async(ctx, data_dir, settings)
+    policy = await write_policy_async(ctx, data_dir, settings)
     await refresh_agents(ctx)
     return policy

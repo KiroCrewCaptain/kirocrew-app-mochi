@@ -150,12 +150,14 @@ class TestBuildPolicy:
         assert written.is_file()
         assert "x" in json.loads(written.read_text())["agents"][CHAT_AGENT]["servers"]
 
-    def test_write_policy_reports_whether_the_file_changed(self, tmp_path):
-        """An unchanged file is the one the gateway's last agent write applied."""
-        _, first = write_policy(tmp_path, {"extraMcpServers": ["x"]})
-        _, again = write_policy(tmp_path, {"extraMcpServers": ["x"]})
-        _, moved = write_policy(tmp_path, {"extraMcpServers": ["y"]})
-        assert (first, again, moved) == (True, False, True)
+    def test_write_policy_leaves_an_identical_file_alone(self, tmp_path, monkeypatch):
+        writes: list[str] = []
+        real = ap.atomic_write
+        monkeypatch.setattr(ap, "atomic_write", lambda path, body: (writes.append(body), real(path, body)))
+        write_policy(tmp_path, {"extraMcpServers": ["x"]})
+        write_policy(tmp_path, {"extraMcpServers": ["x"]})
+        write_policy(tmp_path, {"extraMcpServers": ["y"]})
+        assert len(writes) == 2
 
 
 class TestApplyAgentMcpPolicy:
@@ -678,11 +680,30 @@ class TestStartupDefersTheRewrite:
         assert any(kind == "system" and "paused" in text for kind, text in logged), logged
 
     def test_a_settings_save_that_lands_releases_background_work(self, tmp_path):
+        """And supersedes a start's rewrite still pending, whose later failure would
+        otherwise hold work the save already released."""
         from mochi import hooks
 
-        hooks._policy_refused = "timed_out"
-        hooks.note_policy_in_force()
-        assert hooks._policy_refused == ""
+        rewrite = self._Gated()
+
+        async def _run() -> None:
+            rewrite.gate = asyncio.Event()
+            await hooks.on_startup(self._Ctx(tmp_path, rewrite))
+            pending = hooks._policy_refresh
+            hooks.note_policy_in_force()
+            assert hooks._policy_refused == "" and hooks._policy_refresh is None
+            assert pending is not None
+            await asyncio.wait({pending}, timeout=5)
+            assert pending.cancelled()
+            await hooks.on_shutdown(None)
+
+        asyncio.run(_run())
+
+    def test_a_missing_enable_record_says_how_to_resume(self):
+        from mochi import hooks
+
+        assert "off and on" in hooks._held_notice("agent refresh refused: not_enabled")
+        assert "restart" in hooks._held_notice("refreshed 1 of 2 agent config(s)")
 
     def test_a_host_below_level_28_starts_nothing(self, tmp_path):
         from mochi import hooks
