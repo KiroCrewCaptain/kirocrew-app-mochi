@@ -1173,14 +1173,15 @@ async def on_startup(ctx: Any) -> None:
         )
     data_dir = Path(ctx.data_dir)
     _settings = await asyncio.to_thread(load_settings, data_dir)
-    # The gateway applies the policy file each time it writes the app's agents,
-    # and it wrote them just before this hook (on enable, at boot), so an
-    # unchanged file is already in force. A changed one (the first enable, or a
-    # copy the built-in wrote) needs the agents rewritten, which the gateway does
-    # only once this hook has returned: ``ctx.refresh_agents`` runs under the
-    # app's lifecycle lock, which the enable holds around this call.
-    _policy, changed = await write_policy_async(ctx, data_dir, _settings)
-    _defer_policy_refresh(ctx, changed)
+    # The gateway applies the policy file each time it writes the app's agents.
+    # It may have written them before this file existed (the first enable), from
+    # a file the built-in wrote, or not at all (a hook retry, a write that failed),
+    # so every start has them rewritten. ``ctx.refresh_agents`` runs under the
+    # app's lifecycle lock, which an enable holds around this call, so the
+    # rewrite is scheduled for once this hook has returned, and until it lands no
+    # background agent starts (:func:`_await_policy`).
+    await write_policy_async(ctx, data_dir, _settings)
+    _defer_policy_refresh(ctx)
     if _runtime is not None:
         await _runtime.start()  # re-enable after disable: same instance restarts
         return
@@ -1188,19 +1189,19 @@ async def on_startup(ctx: Any) -> None:
     await _runtime.start()
 
 
-def _defer_policy_refresh(ctx: Any, changed: bool) -> None:
-    """Rewrite the agents once the startup hook has returned, when the policy changed.
+def _defer_policy_refresh(ctx: Any) -> None:
+    """Rewrite the agents once the startup hook has returned.
 
     Until the rewrite lands every background spawn waits for it
-    (:func:`_await_policy`). A rewrite that fails holds background work and marks
-    the app degraded with the reason; the next settings save, enable or boot
+    (:func:`_await_policy`), and the policy counts as not in force from the moment
+    it is scheduled: a rewrite that is cancelled (the app stopped first) or fails
+    leaves it so, holding background work. A failure is logged and written to the
+    activity log the Mochi page shows; the next settings save, enable or start
     writes the agents again.
     """
     global _policy_refresh, _policy_refused
     _cancel_policy_refresh()
-    _policy_refused = ""
-    if not changed:
-        return
+    _policy_refused = "the agent rewrite after the last start has not landed"
 
     async def _refresh() -> None:
         global _policy_refused
@@ -1222,6 +1223,14 @@ def _defer_policy_refresh(ctx: Any, changed: bool) -> None:
                     f"work is held: {exc}"
                 ],
             )
+            if _runtime is not None:
+                _runtime._log_activity(
+                    "system",
+                    "MCP access settings did not reach Mochi's agents, so background "
+                    "checks are paused until the next settings save or restart",
+                )
+        else:
+            _policy_refused = ""
 
     _policy_refresh = asyncio.get_running_loop().create_task(_refresh())
 

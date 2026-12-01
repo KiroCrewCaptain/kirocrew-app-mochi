@@ -557,14 +557,14 @@ class TestStartupDefersTheRewrite:
             self.health = SimpleNamespace(mark_degraded=self.degraded.append)
             self.skills_dir = tmp_path / "_skills"
 
-    def test_a_changed_policy_is_rewritten_after_the_hook_returns(self, tmp_path):
+    def test_a_start_rewrites_the_agents_after_the_hook_returns(self, tmp_path):
         from mochi import hooks
 
         refresh = _Refresh(_answer(_BOTH))
 
         async def _run() -> None:
             await hooks.on_startup(self._Ctx(tmp_path, refresh))
-            assert hooks._policy_refresh is not None, "a changed policy schedules a rewrite"
+            assert hooks._policy_refresh is not None, "a start schedules a rewrite"
             await asyncio.wait_for(hooks._policy_refresh, 5)
             await hooks.on_shutdown(None)
 
@@ -573,7 +573,9 @@ class TestStartupDefersTheRewrite:
         assert hooks._policy_refused == ""
         assert (tmp_path / ap.POLICY_FILENAME).is_file()
 
-    def test_an_unchanged_policy_is_already_in_force(self, tmp_path):
+    def test_an_unchanged_policy_is_rewritten_too(self, tmp_path):
+        """The gateway's last write of the agents may predate the file or have failed
+        (a hook retry writes none), so an unchanged file proves nothing."""
         from mochi import hooks
 
         write_policy(tmp_path, {"extraMcpServers": []}, {})
@@ -581,42 +583,78 @@ class TestStartupDefersTheRewrite:
 
         async def _run() -> None:
             await hooks.on_startup(self._Ctx(tmp_path, refresh))
-            assert hooks._policy_refresh is None
+            await asyncio.wait_for(hooks._policy_refresh, 5)
             await hooks.on_shutdown(None)
 
         asyncio.run(_run())
-        assert refresh.calls == 0
+        assert refresh.calls == 1
+
+    class _Gated:
+        """A rewrite that lands only once the test opens its gate."""
+
+        def __init__(self) -> None:
+            self.calls = 0
+            self.gate: asyncio.Event | None = None
+
+        async def __call__(self) -> Any:
+            self.calls += 1
+            assert self.gate is not None
+            await self.gate.wait()
+            return _answer(_BOTH)
 
     def test_a_spawn_waits_for_the_rewrite(self, tmp_path):
         from mochi import hooks
 
-        order: list[str] = []
-
-        class _Slow:
-            calls = 0
-
-            async def __call__(self) -> Any:
-                self.calls += 1
-                await asyncio.sleep(0)
-                order.append("rewritten")
-                return _answer(_BOTH)
+        rewrite = self._Gated()
+        spawned: list[str] = []
 
         async def _spawn(prompt: str, agent: str) -> str:
-            order.append(f"spawned:{prompt}")
+            spawned.append(prompt)
             return "s1"
 
         async def _run() -> None:
-            await hooks.on_startup(self._Ctx(tmp_path, _Slow()))
+            rewrite.gate = asyncio.Event()
+            await hooks.on_startup(self._Ctx(tmp_path, rewrite))
             hooks.set_spawn_fn(_spawn)
-            await asyncio.wait_for(hooks._spawn_agent("probe-spawn"), 5)
+            pending = asyncio.ensure_future(hooks._spawn_agent("probe-spawn"))
+            for _ in range(5):
+                await asyncio.sleep(0)
+            assert not pending.done() and "probe-spawn" not in spawned, "spawned before the rewrite"
+            rewrite.gate.set()
+            await asyncio.wait_for(pending, 5)
             await hooks.on_shutdown(None)
 
         asyncio.run(_run())
-        assert order.index("rewritten") < order.index("spawned:probe-spawn"), order
+        assert "probe-spawn" in spawned
 
-    def test_a_failed_rewrite_holds_background_work(self, tmp_path):
+    def test_a_rewrite_a_stop_cancelled_holds_background_work(self, tmp_path):
         from mochi import hooks
 
+        rewrite = self._Gated()
+        spawned: list[str] = []
+
+        async def _spawn(prompt: str, agent: str) -> str:
+            spawned.append(prompt)
+            return "s1"
+
+        async def _run() -> None:
+            rewrite.gate = asyncio.Event()
+            await hooks.on_startup(self._Ctx(tmp_path, rewrite))
+            await hooks.on_shutdown(None)  # cancels the rewrite before it lands
+            hooks.set_spawn_fn(_spawn)
+            with pytest.raises(RuntimeError, match="not in force"):
+                await hooks._spawn_agent("plan")
+
+        asyncio.run(_run())
+        assert spawned == []
+
+    def test_a_failed_rewrite_holds_background_work(self, tmp_path, monkeypatch):
+        from mochi import hooks
+
+        logged: list[tuple[str, str]] = []
+        monkeypatch.setattr(
+            hooks.MochiRuntime, "_log_activity", lambda self, kind, text: logged.append((kind, text))
+        )
         refresh = _Refresh(_answer(refused="timed_out"))
         ctx = self._Ctx(tmp_path, refresh)
         spawned: list[str] = []
@@ -637,6 +675,14 @@ class TestStartupDefersTheRewrite:
         assert refresh.calls == 2, "a failed rewrite is tried once more"
         assert spawned == []
         assert ctx.degraded and "background work is held" in ctx.degraded[0]
+        assert any(kind == "system" and "paused" in text for kind, text in logged), logged
+
+    def test_a_settings_save_that_lands_releases_background_work(self, tmp_path):
+        from mochi import hooks
+
+        hooks._policy_refused = "timed_out"
+        hooks.note_policy_in_force()
+        assert hooks._policy_refused == ""
 
     def test_a_host_below_level_28_starts_nothing(self, tmp_path):
         from mochi import hooks
