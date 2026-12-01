@@ -59,6 +59,7 @@
     ],
     "cron": true,
     "spawn": true,
+    "mcpInventory": true,
     "desktopCapabilities": [
       "screenCapture",
       "localFiles",

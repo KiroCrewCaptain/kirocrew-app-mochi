@@ -30,13 +30,16 @@ Kiro Crew change (a generic, app-agnostic App Kit seam), not a change here.
 ## What carried over unchanged
 
 - `app.json` `name` (`mochi`), `author`, `permissions` (the API grant, storage,
-  the fifteen events, cron, spawn and the three `desktopCapabilities`),
+  the fifteen events, cron, spawn, `mcpInventory` and the three `desktopCapabilities`),
   `platform` (including `requiresDesktopApp`), `defaultEnabled: false`, `tags`,
   `agents`, `skills` and every display field (`displayName`, `description`,
   `highlights`, `useCases`, `configuration`). `tests/test_manifest_contract.py`
   compares them with the built-in's manifest (`tests/fixtures/builtin-app.json`),
   because adoption refuses a manifest that widens a grant or forces the app off.
-  No grant is added. The `version` was the built-in's `0.1.0` at the port; this
+  No grant beyond the built-in's is added. `mcpInventory` (App Kit level 25, the
+  MCP server and tool names and a probe of a server the person turned on) is
+  declared by the built-in too, so adoption sees no widening; Settings > MCP
+  moves onto `ctx.mcp_inventory` in its own change. The `version` was the built-in's `0.1.0` at the port; this
   repository released `0.1.1` once its MCP launch named the record's data home
   (#2), and a Kiro Crew release that pins it moves the wheel copy's version to
   the same `0.1.1`, as adoption requires.
