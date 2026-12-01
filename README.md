@@ -90,7 +90,9 @@ running.</sub>
 4. The app installs switched off. Choose **Enable** on its page. It then shows
    up under **Apps** in the sidebar and in **Apps → Library**.
 
-Mochi works on macOS, Windows and Linux. The pet and its chat panel appear only
+Mochi works on macOS, Windows and Linux. It needs a Kiro Crew recent enough to
+offer App Kit level 28; on an older one Mochi reports that Kiro Crew needs an
+update and does not start. The pet and its chat panel appear only
 in the **Kiro Crew desktop app**; in a browser you get the Mochi page. Kiro Crew
 must already be able to chat: if ordinary chats work, Mochi's chats and
 background checks work too, and they use your model the same way a chat does.
@@ -168,7 +170,7 @@ Crew gateway through the manifest's `backend.hooks`; `backend/mcp_launch.py`
 starts the stdio MCP server its agents call; `agents/` holds the two agents and
 their skills; `ui/` is the dashboard page, built to the committed
 `ui/dist/index.mjs`. [PORTING.md](PORTING.md) records how this repository was
-moved out of Kiro Crew's built-ins and which Kiro Crew services it still reaches.
+moved out of Kiro Crew's built-ins and the public Kiro Crew seams it reaches.
 
 ### Install from a clone
 

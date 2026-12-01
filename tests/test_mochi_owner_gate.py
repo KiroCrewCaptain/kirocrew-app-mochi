@@ -56,21 +56,53 @@ def _refused(resp: Any) -> bool:
     return resp.status == 403 and json.loads(resp.text or "{}").get("code") == "owner_only"
 
 
+class _Inventory:
+    """``ctx.mcp_inventory`` that reads and starts nothing: one server, ``srv``."""
+
+    def __init__(self) -> None:
+        self.probe = mock.AsyncMock(
+            return_value=SimpleNamespace(name="srv", tools=("t",), status="ok", refused="")
+        )
+
+    async def servers(self) -> Any:
+        return SimpleNamespace(servers=(), refused="")
+
+
+class _SeamCtx:
+    """The registry's app context, with the inventory and the agent rewrite faked."""
+
+    def __init__(self, real: Any) -> None:
+        self._real = real
+        self.mcp_inventory = _Inventory()
+        self.refreshes = 0
+
+    async def refresh_agents(self) -> Any:
+        self.refreshes += 1
+        return SimpleNamespace(refreshed=(), declared=0, refused="")
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._real, name)
+
+
 @pytest.fixture(autouse=True)
-def _enabled():
-    with (
-        mock.patch.object(routes, "is_app_enabled", return_value=True),
-        mock.patch("kiro_crew.sel.sel"),
-        # No test here may reach petdex.dev: the owner rows pass the gate and
-        # would otherwise run the real outbound fetch.
-        mock.patch.object(
-            routes, "fetch_pet", mock.AsyncMock(side_effect=routes.PetdexError("offline"))
-        ),
-        # Nor may one read the host's MCP config or spawn a configured server.
-        mock.patch.object(routes, "list_servers", lambda: []),
-        mock.patch.object(routes, "probe_server", mock.AsyncMock()),
-    ):
-        yield
+def _enabled(_registry_ctx):
+    ctx = _SeamCtx(_registry_ctx)
+    token = routes._request_ctx.set(ctx)
+    try:
+        with (
+            mock.patch.object(routes, "is_app_enabled", return_value=True),
+            mock.patch("kiro_crew.sel.sel"),
+            # No test here may reach petdex.dev: the owner rows pass the gate and
+            # would otherwise run the real outbound fetch.
+            mock.patch.object(
+                routes, "fetch_pet", mock.AsyncMock(side_effect=routes.PetdexError("offline"))
+            ),
+        ):
+            # Nor may one read the host's MCP config or spawn a configured server:
+            # the inventory is the fake above.
+            yield ctx
+    finally:
+        routes._request_ctx.reset(token)
 
 
 class _Recorder:
@@ -199,12 +231,7 @@ async def test_bootstrap_subject_is_refused_once_an_owner_is_configured():
         pytest.param({"user": "mochi", "app": "mochi"}, id="own-app-token"),
     ],
 )
-async def test_settings_grant_written_for_owner_and_own_app(tmp_path, monkeypatch, claims):
-    monkeypatch.setattr(agent_policy, "_ambient_servers", lambda: {})
-    monkeypatch.setattr("kiro_crew.apps.bridges.refresh_app_agents", lambda _n: [])
-    monkeypatch.setattr(
-        "kiro_crew.apps.bridges.get_app_manifest", lambda _n: SimpleNamespace(agents=[])
-    )
+async def test_settings_grant_written_for_owner_and_own_app(tmp_path, monkeypatch, claims, _enabled):
     monkeypatch.setattr(hooks, "_runtime", SimpleNamespace(data_dir=tmp_path))
     body = {"extraMcpServers": [{"name": "kirocrew-core", "agents": ["bg"]}]}
 
@@ -212,6 +239,9 @@ async def test_settings_grant_written_for_owner_and_own_app(tmp_path, monkeypatc
 
     assert resp.status == 200, resp.text
     assert (tmp_path / agent_policy.POLICY_FILENAME).exists()
+    # The grant reached the agents: the gateway was asked to rewrite them.
+    assert _enabled.refreshes == 1
+    assert json.loads(resp.text)["policyApplied"] is True
 
 
 @pytest.mark.asyncio
@@ -237,12 +267,10 @@ async def test_settings_grant_not_written_for_non_owner(tmp_path, monkeypatch):
         pytest.param({"user": "mochi", "app": "mochi"}, 1, id="own-app-token"),
     ],
 )
-async def test_mcp_probe_spawns_only_for_owner_or_own_app(tmp_path, monkeypatch, claims, spawned):
-    server = SimpleNamespace(name="srv", disabled=False, tools=[])
-    probe = mock.AsyncMock(return_value=SimpleNamespace(name="srv", tools=["t"], status="ok"))
-    monkeypatch.setattr(routes, "list_servers", lambda: [server])
-    monkeypatch.setattr(routes, "_mcp_effectively_disabled", lambda _n, _s: False)
-    monkeypatch.setattr(routes, "probe_server", probe)
+async def test_mcp_probe_spawns_only_for_owner_or_own_app(
+    tmp_path, monkeypatch, claims, spawned, _enabled
+):
+    probe = _enabled.mcp_inventory.probe
     monkeypatch.setattr(hooks, "_runtime", SimpleNamespace(data_dir=tmp_path))
 
     resp = await routes._require_enabled(routes._handle_mcp_tools_probe)(

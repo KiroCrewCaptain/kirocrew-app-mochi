@@ -17,6 +17,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import sys
 
 import pytest
 
@@ -236,27 +237,39 @@ class TestInstalledPets:
         self, pets_root, monkeypatch
     ) -> None:
         """An oversized on-disk spritesheet must be rejected by a stat-size check
-        BEFORE read_bytes(), or the whole file is allocated and can OOM the
+        BEFORE it is read, or the whole file is allocated and can OOM the
         gateway."""
-        from pathlib import Path
-
         monkeypatch.setattr(pdx, "_MAX_SHEET_BYTES", 8)
         self._install(pets_root, "chonk", sheet=b"x" * 64, sheet_name="spritesheet.png")
 
         read_calls: list[str] = []
-        orig_read = Path.read_bytes
+        orig_read = pdx.read_bytes_nofollow
 
-        def _spy_read(self, *a, **k):  # type: ignore[no-untyped-def]
-            read_calls.append(str(self))
-            return orig_read(self, *a, **k)
+        def _spy_read(path, *a, **k):  # type: ignore[no-untyped-def]
+            read_calls.append(str(path))
+            return orig_read(path, *a, **k)
 
-        monkeypatch.setattr(Path, "read_bytes", _spy_read)
+        monkeypatch.setattr(pdx, "read_bytes_nofollow", _spy_read)
 
         with pytest.raises(pdx.PetdexError, match="too large"):
             pdx.read_installed("chonk")
         assert not any(
             "spritesheet.png" in c for c in read_calls
         ), "the oversized sheet must not be read into memory before the guard"
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+    @pytest.mark.parametrize("linked", ["pet.json", "spritesheet.webp"])
+    def test_a_linked_file_in_a_pet_is_refused(self, pets_root, tmp_path, linked: str) -> None:
+        """The reads refuse a link at the final name, wherever it points."""
+        pet = self._install(pets_root, "linky")
+        target = tmp_path / f"elsewhere-{linked}"
+        target.write_bytes((pet / linked).read_bytes())
+        (pet / linked).unlink()
+        (pet / linked).symlink_to(target)
+        with pytest.raises(pdx.PetdexError):
+            pdx.read_installed("linky")
+        if linked == "pet.json":
+            assert pdx.list_installed() == []
 
     def test_read_finds_a_png_sheet_too(self, pets_root) -> None:
         self._install(pets_root, "pixel", sheet=_PNG, sheet_name="spritesheet.png")

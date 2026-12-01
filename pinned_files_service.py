@@ -62,10 +62,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from ._host import need
+from ._host import require_sdk, sdk
 
-atomic_write = need("atomic_write", "atomic_write")
-file_lock = need("platform_compat", "file_lock")
+atomic_write = sdk("atomic_write")
+file_lock = sdk("file_lock")
 
 
 logger = logging.getLogger(__name__)
@@ -206,8 +206,7 @@ def pins_mutation(file_path: str) -> Iterator[None]:
     here raises :class:`PinsWriteError`, the same error ``_persist`` raises.
     """
     lock_path = Path(file_path).with_name(Path(file_path).name + ".lock")
-    from ._host import require
-    open_create_or_existing = require("platform_compat", "open_create_or_existing")
+    open_create_or_existing = require_sdk("open_create_or_existing")
 
     try:
         fd = open_create_or_existing(lock_path, os.O_RDWR, 0o600)
@@ -315,8 +314,7 @@ class PinnedFilesService:
         # there for why a pin on a credential file is a disclosure channel even
         # though nothing reads the contents. Checked here too so a future caller
         # cannot reach the poller without passing it.
-        from ._host import require
-        is_sensitive_path = require("security", "is_sensitive_path")
+        is_sensitive_path = require_sdk("is_sensitive_path")
 
         if is_sensitive_path(file_path):
             logger.warning("[PinnedFilesService] Refusing to pin a sensitive path")

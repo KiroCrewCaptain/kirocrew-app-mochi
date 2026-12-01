@@ -5,17 +5,24 @@ labels) is persisted verbatim and can reach browser surfaces — an AKIA key or
 webhook URL an LLM wrote into a free-text field must be scrubbed at every such
 sink. This is the ONE canonical recursive redactor that both the HTTP routes
 (``backend.routes``) and the in-process ``hooks`` import, so the two paths
-cannot drift. It is a leaf module (only depends on ``kiro_crew.security``), so
-both importers can take it at module scope without a circular import.
+cannot drift. It is a leaf module (it depends only on the backend SDK's
+``scrub_outbound``), so both importers can take it at module scope without a
+circular import.
+
+``scrub_outbound`` is the gateway's own outbound pass (``ctx.scrub.outbound``):
+credentials and exfiltration URLs through the active policy, so an edition
+companion's extra patterns apply too. It raises on a host whose companion could
+not compose, and that propagates: the caller sends nothing rather than text the
+active policy never saw.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from ._host import need
+from ._host import sdk
 
-redact = need("security", "redact")
+scrub_outbound = sdk("scrub_outbound")
 
 
 def redact_tree(value: Any) -> Any:
@@ -32,3 +39,8 @@ def redact_tree(value: Any) -> Any:
     if isinstance(value, dict):
         return {key: redact_tree(item) for key, item in value.items()}
     return value
+
+
+def redact(text: str) -> str:
+    """*text* as the gateway's outbound pass leaves it (``scrub_outbound(text).text``)."""
+    return scrub_outbound(text).text

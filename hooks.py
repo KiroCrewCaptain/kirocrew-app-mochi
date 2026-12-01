@@ -41,10 +41,10 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import activity_log
+from . import _host, activity_log
 from . import watchlist_file as wf
 from .activity_budget import SpawnLedger, resolve_activity_budget
-from .agent_policy import apply_policy
+from .agent_policy import PolicyNotMaterialized, refresh_agents, write_policy_async
 from .idle_manager import IDLE_CHECK_INTERVAL_MS, IdleManager
 from .notification_gate import NotificationGate
 from .pet_state_manager import PetStateManager
@@ -88,6 +88,14 @@ _spawn_fn: SpawnFn | None = None
 # The one live runtime per gateway process (None when disabled/stopped).
 _runtime: "MochiRuntime | None" = None
 
+#: The agent rewrite a startup deferred until its hook returned, while it runs.
+_policy_refresh: "asyncio.Task[None] | None" = None
+#: Why the MCP reach policy the last startup wrote is not in force on the agents,
+#: or ``""`` when it is (or no startup has deferred a rewrite).
+_policy_refused: str = ""
+#: How long a background spawn waits for a deferred rewrite before it is refused.
+_POLICY_WAIT_SECS = 60.0
+
 
 def set_spawn_fn(fn: SpawnFn | None) -> None:
     """Inject the agent-spawn implementation (gateway wiring or tests)."""
@@ -98,7 +106,30 @@ def set_spawn_fn(fn: SpawnFn | None) -> None:
 async def _spawn_agent(prompt: str) -> str:
     if _spawn_fn is None:
         raise RuntimeError("mochi: no spawn function bound")
+    await _await_policy()
     return await _spawn_fn(prompt, BG_AGENT_NAME)
+
+
+async def _await_policy() -> None:
+    """Return once the MCP reach policy is in force on the agents; raise if it is not.
+
+    A background agent reads untrusted content (the pages it watches), so it is
+    never started on an agent config the deny policy has not reached: until the
+    rewrite a startup deferred lands, a spawn waits for it, and while it failed,
+    every spawn is refused and the poller's failure paths take over.
+    """
+    task = _policy_refresh
+    if task is not None and not task.done():
+        await asyncio.wait({task}, timeout=_POLICY_WAIT_SECS)
+        if not task.done():
+            raise RuntimeError(
+                "mochi: the MCP reach policy is not in force yet; background work waits for it"
+            )
+    if _policy_refused:
+        raise RuntimeError(
+            f"mochi: the MCP reach policy is not in force ({_policy_refused}); "
+            "background work is held"
+        )
 
 
 def _now_ms() -> int:
@@ -1124,25 +1155,33 @@ async def on_startup(ctx: Any) -> None:
     a coroutine, so enabling/disabling Mochi never blocks the gateway on disk I/O.
     """
     global _runtime
+    _host.bind(ctx)
     _bind_spawn_from_context(ctx)
-    # Deny-by-default MCP policy must be materialized into the app's agent
-    # configs BEFORE the runtime (and therefore the agent) starts. The only
-    # other place apply_policy runs is the settings-save route, so on the FIRST
-    # enable — before any settings save — the agent would otherwise be
-    # materialized inheriting any ambient MCP server ungranted. Re-asserting on
-    # every enable also re-closes servers that appeared while Mochi was disabled.
-    # Off the loop: it does disk I/O and re-materializes agent configs.
+    # Deny-by-default MCP policy must be in force on the app's agent configs
+    # BEFORE the agent runs. kiro-cli loads every globally configured MCP server
+    # into an agent regardless of that agent's own config, so starting without it
+    # gives the pet ambient reach to servers the user never granted it.
     #
-    # NOT swallowed. A failure here means the `neutralize` entries did not reach
-    # the agent configs, and kiro-cli loads every globally configured MCP server
-    # into an agent regardless of that agent's own config — so starting anyway
-    # gives the pet ambient reach to servers the user never granted it. Letting it
-    # propagate is the fail-closed path AND the visible one: the lifecycle
-    # dispatcher logs the exception, marks the app degraded, and audits it, rather
-    # than leaving a running pet that looks governed and is not.
-
-    _settings = await asyncio.to_thread(load_settings, Path(ctx.data_dir))
-    await asyncio.to_thread(apply_policy, Path(ctx.data_dir), _settings)
+    # A gateway below App Kit level 28 ignores ``neutralizeAmbient``, which is the
+    # deny, so nothing starts there. NOT swallowed: the lifecycle dispatcher logs
+    # the exception, marks the app degraded and audits it, rather than leaving a
+    # running pet that looks governed and is not.
+    if _host.sdk_level(ctx) < _host.HOST_SDK_LEVEL:
+        raise PolicyNotMaterialized(
+            f"this Kiro Crew is below App Kit level {_host.HOST_SDK_LEVEL}, which applies "
+            "Mochi's MCP reach policy; update Kiro Crew"
+        )
+    data_dir = Path(ctx.data_dir)
+    _settings = await asyncio.to_thread(load_settings, data_dir)
+    # The gateway applies the policy file each time it writes the app's agents.
+    # It may have written them before this file existed (the first enable), from
+    # a file the built-in wrote, or not at all (a hook retry, a write that failed),
+    # so every start has them rewritten. ``ctx.refresh_agents`` runs under the
+    # app's lifecycle lock, which an enable holds around this call, so the
+    # rewrite is scheduled for once this hook has returned, and until it lands no
+    # background agent starts (:func:`_await_policy`).
+    await write_policy_async(ctx, data_dir, _settings)
+    _defer_policy_refresh(ctx)
     if _runtime is not None:
         await _runtime.start()  # re-enable after disable: same instance restarts
         return
@@ -1150,7 +1189,85 @@ async def on_startup(ctx: Any) -> None:
     await _runtime.start()
 
 
+def _defer_policy_refresh(ctx: Any) -> None:
+    """Rewrite the agents once the startup hook has returned.
+
+    Until the rewrite lands every background spawn waits for it
+    (:func:`_await_policy`), and the policy counts as not in force from the moment
+    it is scheduled: a rewrite that is cancelled (the app stopped first) or fails
+    leaves it so, holding background work. A failure is logged and written to the
+    activity log the Mochi page shows; the next settings save, enable or start
+    writes the agents again.
+    """
+    global _policy_refresh, _policy_refused
+    _cancel_policy_refresh()
+    _policy_refused = "the agent rewrite after the last start has not landed"
+
+    async def _refresh() -> None:
+        global _policy_refused
+        try:
+            try:
+                await refresh_agents(ctx)
+            except PolicyNotMaterialized:
+                # Once more: the first try can lose the lock to the enable that
+                # scheduled it (``timed_out``) or to a write the gateway was making.
+                logger.warning("Mochi: the deferred agent rewrite failed; trying once more")
+                await refresh_agents(ctx)
+        except PolicyNotMaterialized as exc:
+            _policy_refused = str(exc) or "not applied"
+            logger.error("Mochi: the MCP reach policy did NOT reach the agents: %s", exc)
+            _host.report_health(
+                ctx,
+                [
+                    "the MCP reach policy did not reach Mochi's agents, so background "
+                    f"work is held: {exc}"
+                ],
+            )
+            if _runtime is not None:
+                _runtime._log_activity("system", _held_notice(str(exc)))
+        else:
+            _policy_refused = ""
+
+    _policy_refresh = asyncio.get_running_loop().create_task(_refresh())
+
+
+def _held_notice(reason: str) -> str:
+    """The activity-log line for a rewrite that did not land, with what resumes it."""
+    if "not_enabled" in reason:
+        # The gateway rewrites an app's agents only while its record of the owner's
+        # enable stands; a Mochi turned on before Kiro Crew recorded that has none.
+        return (
+            "Kiro Crew has no record of Mochi being turned on, so its MCP access "
+            "settings could not reach its agents and background checks are paused. "
+            "Turn Mochi off and on again in Apps to resume them."
+        )
+    return (
+        "MCP access settings did not reach Mochi's agents, so background checks are "
+        "paused until a restart, turning Mochi off and on, or a change to its MCP or "
+        "appearance settings"
+    )
+
+
+def note_policy_in_force() -> None:
+    """Record that a later rewrite put the MCP reach policy in force (a settings save).
+
+    It supersedes a start's rewrite still pending, which is cancelled, so a later
+    failure of that one cannot hold background work the save already released.
+    """
+    global _policy_refused
+    _cancel_policy_refresh()
+    _policy_refused = ""
+
+
+def _cancel_policy_refresh() -> None:
+    global _policy_refresh
+    task, _policy_refresh = _policy_refresh, None
+    if task is not None and not task.done():
+        task.cancel()
+
+
 async def on_shutdown(ctx: Any) -> None:
     """Stop the owner loop and flush state. Idempotent."""
+    _cancel_policy_refresh()
     if _runtime is not None:
         await _runtime.stop()

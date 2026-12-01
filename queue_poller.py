@@ -59,9 +59,9 @@ from typing import Any, Awaitable, Callable, Protocol
 from . import queue_file as qf
 from .queue_file import _epoch_ms, _iso
 from .soul_loader import load_skill_line
-from ._host import need
+from ._host import sdk
 
-SpawnError = need("apps.spawn_sdk", "SpawnError")
+SpawnError = sdk("SpawnError")
 
 logger = logging.getLogger(__name__)
 

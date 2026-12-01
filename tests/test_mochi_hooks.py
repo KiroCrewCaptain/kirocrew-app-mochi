@@ -13,12 +13,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from host_seams import HostSeams
 from redaction_structured_cases import github_classic
 
 from mochi import hooks
 
 
-class _Ctx:
+class _Ctx(HostSeams):
     """Minimal AppContext stand-in (name, data_dir, events)."""
 
     def __init__(self, tmp_path: Path) -> None:

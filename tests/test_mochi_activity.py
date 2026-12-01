@@ -15,6 +15,7 @@ import pytest
 import routes_harness
 from aiohttp.test_utils import make_mocked_request
 from dashboard_owner_helpers import NoConfiguredOwner
+from host_seams import HostSeams
 
 from mochi import activity_log as al
 from mochi import hooks
@@ -36,7 +37,7 @@ def _owner_request(*args, **kwargs):
     return req
 
 
-class _Ctx:
+class _Ctx(HostSeams):
     def __init__(self, tmp_path) -> None:
         self.name = "mochi"
         self.data_dir = tmp_path

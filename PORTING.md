@@ -23,9 +23,10 @@ and `snip` under `website/src/apps/mochi/`) and the desktop shell code that draw
 them (`website/electron/mochi/`). Kiro Crew keeps serving both; see "The desktop
 windows" below.
 
-Paths below refer to that commit. A **gap** is something the built-in gets from
-Kiro Crew that an external app has no public way to get yet; closing one is a
-Kiro Crew change (a generic, app-agnostic App Kit seam), not a change here.
+Paths below refer to that commit. Every Kiro Crew service the built-in took by
+private name is reached through a public App Kit seam since 0.1.2 ("Host seams"
+below); one the app still lacked would be closed by a Kiro Crew change (a
+generic, app-agnostic App Kit seam), not by a change here.
 
 ## What carried over unchanged
 
@@ -38,11 +39,11 @@ Kiro Crew change (a generic, app-agnostic App Kit seam), not a change here.
   because adoption refuses a manifest that widens a grant or forces the app off.
   No grant beyond the built-in's is added. `mcpInventory` (App Kit level 25, the
   MCP server and tool names and a probe of a server the person turned on) is
-  declared by the built-in too, so adoption sees no widening; Settings > MCP
-  moves onto `ctx.mcp_inventory` in its own change. The `version` was the built-in's `0.1.0` at the port; this
-  repository released `0.1.1` once its MCP launch named the record's data home
-  (#2), and a Kiro Crew release that pins it moves the wheel copy's version to
-  the same `0.1.1`, as adoption requires.
+  declared by the built-in too, so adoption sees no widening; Settings > MCP and
+  the reach policy read it through `ctx.mcp_inventory` (0.1.2). The `version` was
+  the built-in's `0.1.0` at the port; this repository released `0.1.1` once its
+  MCP launch named the record's data home (#2), and `0.1.2` once every host name
+  it reached became a public seam (App Kit level 28, "Host seams" below).
 - The owner loop and every module it drives, file for file at the same paths
   (`hooks.py`, the behaviour queue and its poller, the watch list, pinned files,
   stats, idle and presence, the notification gate, the pet state machine, the
@@ -61,8 +62,10 @@ Kiro Crew change (a generic, app-agnostic App Kit seam), not a change here.
   the owner loop writes to `data/agent_mcp_policy.json` is read by the same
   agent materializer.
 - The MCP server's name (`mochi`, so its tools stay `@mochi:mochi/...`), its
-  eight tools and their schemas, the data files it reads and writes, and its
-  audit through the host's `call_tool_with_logging`.
+  eight tools and their schemas, the data files it reads and writes, and one
+  audit row per call. Since 0.1.2 the server is the backend SDK's
+  `serve_mcp_tools`, so the row names the app (`app:mochi`) where the built-in's
+  named a gateway server (`mcp_mochi`).
 - The page, `MochiPage.tsx` and its modules, with the import paths below changed.
 - The events the owner loop publishes, through `ctx.events`, under the same names.
 
@@ -80,7 +83,7 @@ Kiro Crew change (a generic, app-agnostic App Kit seam), not a change here.
 | The built-in's launch pinned `KIROCREW_HOME` (and `PYTHONPATH`) in the server's environment | `backend/mcp_launch.py` sets `KIROCREW_HOME` to the data home its installed record is in, unless the host passed one | An installed app's launch carries no env, and an MCP host may start the server without the gateway's environment. The server's data directory, its audit of every tool call and its sensitive-path rules resolve the data home through the host's modules, so on a non-default data home they would otherwise all name the default one (`tests/test_mcp_launch.py`). |
 | The server as Kiro Crew's own code, launched with the session's identity element and its managed tool policy | an installed app's server, spawned, sandboxed and gated by the gateway like any other | `serves_managed_tools` keeps the managed policy for Kiro Crew's own servers only; an installed app's tools are gated where the session is (the agent's `tools` and the PreToolUse gate, whose own-server grant follows an adopted record). |
 | Absolute self-imports `kiro_crew.apps.builtins.mochi.*` | Relative imports | Hook files load into a synthetic package named after the app (App Kit `manifest-reference.md`, "Importing your own modules"). |
-| Host modules imported by name (`kiro_crew.atomic_write`, `platform_compat`, `security`, ...) | the same names through `_host.py` | See "Gaps" below. A missing name refuses the operation that needs it; it never falls back to another way of doing it. |
+| Host modules imported by name (`kiro_crew.atomic_write`, `platform_compat`, `security`, ...) | the public seams, through `_host.py` | See "Host seams" below. A missing name refuses the operation that needs it; it never falls back to another way of doing it. |
 | The page, `/mochi`, compiled into the dashboard | `ui/dist/index.mjs` at `/apps/mochi` | An external app's page is an ES module the dashboard imports. Kiro Crew's adoption pin carries the built-in's legacy route and glyph, so an existing user keeps the sidebar entry, its place and `/mochi`. |
 | `fetch(path, {credentials: 'same-origin'})` to the app's routes (`api.ts`) | `appFetch`, the host's scoped client (`useAppApi().raw`) with `fetch`'s shape (`ui/src/host/appFetch.ts`) | The App Kit way to reach the app's own routes; a scoped refusal is turned back into the response it was, so every call site reads as before. |
 | `toApiError` from the dashboard's API client | `ui/src/host/apiError.ts` | The same status, body and message for a gateway answer. The dashboard's copy also rewrites a tunnel edge's throttle or sign-in page into its own catalog's sentences; here such an answer reads `HTTP <status>`. |
@@ -149,33 +152,42 @@ What a later release that moves the windows here needs:
 Until then, deleting the window pages or the shell code from Kiro Crew leaves
 every desktop app with no pet.
 
-## Gaps (what blocks deleting the wheel copy, not adopting it)
+## Host seams
 
-Host modules this app reaches through `_host.py`, by name, because no App Kit
-seam offers them yet:
+Since 0.1.2 every Kiro Crew service this app uses is a public App Kit seam,
+reached through `_host.py`, which names one host module, the backend SDK
+(`kiro_crew.apps.backend_sdk`), and reads the rest off the app context. Each
+needs App Kit level 28 at the latest, and below it every one reads as absent
+and the operation that needs it refuses (`tests/test_host_bridge.py`).
 
-| Host name | Used at | What for | Without it | Seam that would replace it |
-|---|---|---|---|---|
-| `kiro_crew.atomic_write.atomic_write`, `replace_with_retry` | `activity_budget.py`, `activity_log.py`, `agent_policy.py`, `appearance_store.py`, `backend/routes.py`, `mcp_server.py`, `pinned_files_service.py`, `queue_file.py`, `settings.py`, `soul_loader.py`, `stats_service.py`, `watchlist_file.py` | the gateway's Windows-aware atomic replace | every write of the app's files refuses | a public file helper in the SDK |
-| `kiro_crew.owner_only_files.restrict_file_to_owner_soft`, `OWNER_ONLY_FILE_MODE` | `activity_log.py`, `queue_file.py` | owner-only mode on the activity log and the queue | the write refuses (the mode falls back to the literal `0o600`) | the same |
-| `kiro_crew.platform_compat.file_lock`, `open_create_or_existing` | `activity_log.py`, `pinned_files_service.py`, `queue_file.py`, `settings.py`, `watchlist_file.py` | the cross-process lock the owner loop and the MCP server share | every locked read-modify-write refuses | none: App Kit names `platform_compat` as the module apps route platform decisions through |
-| `kiro_crew.security.redact`, `is_sensitive_path`, `sensitive_path_refusal`, `is_unverifiable_path_refusal` | `activity_log.py`, `redact.py`, `pinned_files_service.py`, `mcp_server.py` | redact agent-authored data at every browser sink; refuse pinning a sensitive path | every redaction and every pin refuses | `ctx.scrub` covers the hooks; the MCP server and the owner loop's threads need it outside a request, and a sensitive-path predicate on the context |
-| `kiro_crew.mcp_discovery` (`list_servers`, `probe_server`), `kiro_crew.mcp_utils.mcp_server_alias` | `agent_policy.py`, `backend/routes.py` | list and probe the user's MCP servers for Settings > MCP and the reach policy | no MCP listing and no policy (the agent does not start) | an MCP-listing seam |
-| `kiro_crew.apps.bridges.refresh_app_agents`, `get_app_manifest`, `app_skills_dir` | `agent_policy.py`, `soul_loader.py` | re-materialize the app's agents after the reach policy changes; read a bundled skill | no policy reaches the agents (the agent does not start) | an agent-spec refresh seam for an app's own agents |
-| `kiro_crew.apps.manager.is_app_enabled`, `app_data_dir` | `backend/routes.py`, `mcp_server.py` | the built-in's own enabled check; the stdio MCP server's data root (it has no context) | the enabled-gated routes refuse; the MCP server has no data root | the data directory as an environment variable for an app's own child processes |
-| `kiro_crew.mcp_shared.run_mcp_stdio_loop`, `call_tool_with_logging`; `kiro_crew.validation` (`validate_mcp_tool_arguments`, `coerce_mcp_tool_args_json_schema`, `ValidationError`) | `mcp_server.py` | the stdio loop, the SEL audit of every tool call, the schema check | no MCP server | an MCP-server SDK for apps |
-| `kiro_crew.hooks.safe_read_file`, `safe_read_file_bytes`, `FileTooLargeError` | `backend/routes.py`, `petdex_import.py` | size-capped, link-refusing reads of the app's own files | those reads refuse | a public file helper in the SDK |
-| `kiro_crew.messaging.raster.sniff_raster_mime`, `SNIFF_BYTES` | `petdex_import.py` | the shared raster sniffer for imported pack images | every PetDex import refuses | the same |
-| `kiro_crew.user_json.loads_user_json`, `kiro_crew.constants.WINDOWS_DEVICE_STEMS`, `kiro_crew.apps.spawn_sdk.SpawnError` | `agent_policy.py`, `backend/routes.py`, `windows_names.py`, `queue_poller.py` | the host's JSON reader, a platform fact, the spawn capability's error | refuse; the constant falls back to the host's literal and the error class to a stand-in | none needed: pure |
+| What the built-in used | Here | Notes |
+|---|---|---|
+| `atomic_write.atomic_write`, `replace_with_retry` | the backend SDK's `atomic_write` and `replace_with_retry` (level 21) | By reference to the same functions. |
+| `owner_only_files.restrict_file_to_owner_soft`, `OWNER_ONLY_FILE_MODE` | the backend SDK's `restrict_to_owner` (level 21), wrapped fail-soft in `_host.restrict_file_to_owner_soft`; the mode as the literal `0o600` | The soft wrapper is the gateway's own rule: an `OSError` is logged and the write goes ahead. |
+| `platform_compat.file_lock`, `open_create_or_existing` | the backend SDK's `file_lock` and `open_create_or_existing` (level 22) | By reference. |
+| `security.redact` | the backend SDK's `scrub_outbound` (`ctx.scrub.outbound`) | The gateway's outbound pass through the active policy, so an edition companion's patterns apply too, and a link the dashboard would hold back is written as its placeholder. It raises on a host whose companion could not compose, and the sink then sends nothing. |
+| `security.is_sensitive_path`, `sensitive_path_refusal`, `is_unverifiable_path_refusal` | the backend SDK's `is_sensitive_path` | The same decision; a path that could not be checked in time is refused as a match is, and `pin_file` now says either may be the reason. |
+| `mcp_discovery.list_servers`, `probe_server`, the scope files, `mcp_utils.mcp_server_alias` | `ctx.mcp_inventory` (level 25, `permissions.mcpInventory`, shown at install) | Server and tool names only, never a command, environment or error text. The probe runs only under the operator's consent: switched on in every MCP scope, a scope that cannot be read refuses (`server_disabled` to the panel, as before), one probe per name. |
+| The global `mcp.json` read and the probe cache as the reach policy's deny list | `"neutralizeAmbient": true` on each agent entry of `agent_mcp_policy.json` (level 28) | The gateway switches off every global server the entry does not grant, read each time it writes the agent. The inventory's tool names are still listed under `neutralize`, so a denied server has each tool disabled too. |
+| `apps.bridges.refresh_app_agents`, `get_app_manifest` | `ctx.refresh_agents()` (level 22) | It runs under the app's lifecycle lock, which an enable holds around `on_startup`, so every start has the agents rewritten by a rewrite scheduled once the hook returns. Until it lands every background spawn waits, and while it failed or was cancelled they are refused; a failure is logged and written to the page's Recent Activity with what resumes it. The seam rewrites only while the gateway's record of the owner's enable stands, so a Mochi turned on before Kiro Crew kept that record (before 0.13.0) and never switched since holds its background checks until it is turned off and on. A settings save rewrites the agents directly. |
+| `apps.bridges.app_skills_dir` | `ctx.skills_dir` (level 22) | Bound from the context the gateway hands `register_routes` and `on_startup`. |
+| `apps.manager.is_app_enabled` | `ctx.lifecycle.is_enabled()` (level 2) | The built-in's own second check; the registry serves no route while the app is off. |
+| `apps.manager.app_data_dir` in the MCP server | the record's own `data/` beside the server; a tree that is no installed record uses the data home its environment names | The stdio server has no context. |
+| `mcp_shared.run_mcp_stdio_loop`, `call_tool_with_logging`, `validation` | the backend SDK's `serve_mcp_tools` (level 28) | The gateway's loop, the same fail-closed argument checks against the published schemas, and one Security Event Log row per call attributed to `app:mochi`. |
+| `hooks.safe_read_file`, `safe_read_file_bytes`, `FileTooLargeError` | the backend SDK's `read_bytes_nofollow` and `FileTooLargeError` | A tightening: an installed PetDex pet's `pet.json` or spritesheet that is a link, a hardlink or outside the pet's folder is refused as a sensitive one was. |
+| `messaging.raster.sniff_raster_mime`, `SNIFF_BYTES` | the backend SDK's `sniff_raster_mime` and `RASTER_SNIFF_BYTES` (level 14) | By reference. |
+| `constants.WINDOWS_DEVICE_STEMS`, `apps.spawn_sdk.SpawnError` | the backend SDK's `WINDOWS_DEVICE_STEMS` (level 21) and `SpawnError` (level 22) | The same constant and class. |
+| `user_json.loads_user_json` | not used | Only the global `mcp.json` and scope reads used it, and the gateway now does both. |
 
-Also a gap: the five desktop windows and their shell code (see "The desktop
-windows" above).
+The five desktop windows and their shell code stay in Kiro Crew (see "The
+desktop windows" above).
 
 ## Tests
 
 | Built-in | Here | Notes |
 |---|---|---|
 | `src/kiro_crew/apps/builtins/mochi/tests/test_*.py`, Kiro Crew's `test/test_mochi_*.py` | `tests/test_*.py` | Imports changed; Kiro Crew is a pinned test dependency (`tests/requirements.txt`), so the suites exercise the real host modules as they did. Direct handler calls run with the app context a registry dispatch carries (`tests/conftest.py`); a suite that registered the built-in's routes on an aiohttp application mounts the route records the way the registry serves them (`tests/routes_harness.py`). The source scans read this tree. `TestLifecycleHookResolution` (the built-in's dotted hook resolution) became `tests/test_hook_loading.py`, which drives the gateway's own loader and dispatcher over an installed copy. `test_mochi_owner_gate.py` checks the same 403 `owner_only` through `ctx.require_owner`. |
-| (none) | `tests/test_manifest_contract.py`, `tests/test_routes_table.py`, `tests/test_mcp_launch.py`, `tests/test_no_host_imports.py` | The manifest held to the built-in's, no `desktop` block, the committed bundle's imports; the route table; the manifest's MCP launch started as the gateway starts it, answering from the app's data directory; only `_host.py` reaches Kiro Crew. |
+| (none) | `tests/test_manifest_contract.py`, `tests/test_routes_table.py`, `tests/test_mcp_launch.py`, `tests/test_no_host_imports.py`, `tests/test_host_bridge.py` | The manifest held to the built-in's, no `desktop` block, the committed bundle's imports; the route table; the manifest's MCP launch started as the gateway starts it, answering from the app's data directory; only `_host.py` reaches Kiro Crew, and only the backend SDK by module path; how `_host.py` refuses on an older gateway. |
 | `website/src/test/MochiPageCoverage.test.tsx` and the page-module tests under `website/src/apps/mochi/` | `ui/tests/` | Run under happy-dom with the polyfills Kiro Crew's suite installs. The category picker's tests choose "New category…" from the host's select. The window tests stay in Kiro Crew with the windows. |
 | (none) | `ui/tests/catalogs.test.ts` | Every key a source file names is in the bundled English catalog. |
+| The Mochi cases of Kiro Crew's `test_windows_held_file_renames.py`, `test_windows_replace_retry_sweep.py`, `test_secret_file_owner_dacl.py`, `test_regex_anchor_contract.py` and `test_redaction_call_sites.py` | `tests/test_mochi_core_contracts.py` | Moved here with the deletion of the built-in copy: a held pack file on Windows, the sharing-violation retry of the queue and activity-log writers, their owner-only temp files, the validators' `\Z` anchors and the browser-sink redactor. |

@@ -34,9 +34,9 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from ._host import need
+from ._host import sdk
 
-atomic_write = need("atomic_write", "atomic_write")
+atomic_write = sdk("atomic_write")
 
 
 logger = logging.getLogger(__name__)

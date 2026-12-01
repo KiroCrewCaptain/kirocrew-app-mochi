@@ -1940,7 +1940,7 @@ var CATALOGS = {
 			"spend_time_with_mochi_to_build_memories": "多陪陪 Mochi 来积累回忆",
 			"status": "状态",
 			"stop_watching": "停止监视",
-			"this_is_the_browser_view_everything_here_is_live": "这是浏览器视图。这里的一切都是实时的，但宠物窗口\n            本身只出现在 {{productName}} 桌面应用中。",
+			"this_is_the_browser_view_everything_here_is_live": "这是浏览器视图。这里的一切都是实时的，但宠物窗口本身只出现在 {{productName}} 桌面应用中。",
 			"top_moods": "常见心情",
 			"trigger": "触发",
 			"url_or_what_to_watch": "URL 或要监视的内容",

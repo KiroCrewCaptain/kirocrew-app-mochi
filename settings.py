@@ -47,10 +47,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-from ._host import need
+from ._host import require_sdk, sdk
 
-atomic_write = need("atomic_write", "atomic_write")
-file_lock = need("platform_compat", "file_lock")
+atomic_write = sdk("atomic_write")
+file_lock = sdk("file_lock")
 
 
 logger = logging.getLogger(__name__)
@@ -319,8 +319,7 @@ def settings_mutation(data_dir: Path) -> Iterator[None]:
     target = settings_path(data_dir)
     lock_path = target.with_name(target.name + ".lock")
     data_dir.mkdir(parents=True, exist_ok=True)
-    from ._host import require
-    open_create_or_existing = require("platform_compat", "open_create_or_existing")
+    open_create_or_existing = require_sdk("open_create_or_existing")
 
     fd = open_create_or_existing(lock_path, os.O_RDWR, 0o600)
     try:

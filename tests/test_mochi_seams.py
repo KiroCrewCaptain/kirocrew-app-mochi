@@ -447,7 +447,7 @@ class TestWatchlistInputsAreValidated:
     def _schema(self):
         from mochi import mcp_server
 
-        return mcp_server._INPUT_SCHEMAS["update_watchlist"]
+        return next(t["inputSchema"] for t in mcp_server._list_tools() if t["name"] == "update_watchlist")
 
     def test_a_mistyped_label_is_rejected(self):
         from kiro_crew.validation import ValidationError, validate_mcp_tool_arguments

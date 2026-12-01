@@ -57,9 +57,9 @@ from typing import Any, Callable
 
 from .queue_file import _iso
 from .watchlist_file import _js_round
-from ._host import need
+from ._host import sdk
 
-atomic_write = need("atomic_write", "atomic_write")
+atomic_write = sdk("atomic_write")
 
 logger = logging.getLogger(__name__)
 
