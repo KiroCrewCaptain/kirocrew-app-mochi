@@ -76,9 +76,9 @@ class TestAuditing:
             def log_tool_invocation(self, **kw):
                 captured.append(kw)
 
-        # The audit helper the SDK's server routes every call through writes with
-        # its own module's ``sel``.
-        monkeypatch.setattr("kiro_crew.mcp_shared_calls.sel", lambda: _Sel())
+        # Through the facade, which mirrors the patch onto the audit helper's own
+        # module (patching that owner alone trips the facade's mirror guard).
+        monkeypatch.setattr("kiro_crew.mcp_shared.sel", lambda: _Sel())
         return captured
 
     def test_successful_call_is_logged_as_completed(self, monkeypatch, tmp_path):
