@@ -36,10 +36,10 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .windows_names import is_windows_reserved
-from ._host import need
+from ._host import sdk
 
-atomic_write = need("atomic_write", "atomic_write")
-replace_with_retry = need("atomic_write", "replace_with_retry")
+atomic_write = sdk("atomic_write")
+replace_with_retry = sdk("replace_with_retry")
 
 logger = logging.getLogger(__name__)
 

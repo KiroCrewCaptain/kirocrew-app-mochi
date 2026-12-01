@@ -16,6 +16,7 @@ import pytest
 import routes_harness
 from aiohttp.test_utils import make_mocked_request
 from dashboard_owner_helpers import NoConfiguredOwner
+from host_seams import HostSeams
 
 from mochi import hooks
 from mochi.backend import routes
@@ -48,7 +49,7 @@ def _owner_request(*args, **kwargs):
     return req
 
 
-class _Ctx:
+class _Ctx(HostSeams):
     def __init__(self, tmp_path) -> None:
         self.name = "mochi"
         self.data_dir = tmp_path
@@ -1014,9 +1015,11 @@ class TestNoLockingCallRunsOnTheEventLoop:
                     for arg in n.args
                 }
                 # Free functions (bare-name calls) that re-render the prompt or
-                # re-materialize the agent config — disk scans + atomic writes,
-                # blocking on the loop just like the locked service methods.
-                disk_free_funcs = {"apply_policy", "_appearance_changed"}
+                # write the policy file — disk scans + atomic writes, blocking on
+                # the loop just like the locked service methods. ``apply_policy``
+                # is a coroutine whose write is ``write_policy`` on a worker
+                # thread, which this same scan holds.
+                disk_free_funcs = {"write_policy", "_appearance_changed"}
                 for n in ast.walk(fn):
                     if not isinstance(n, ast.Call) or id(n.func) in wrapped:
                         continue
@@ -1291,11 +1294,15 @@ class TestQueueFilenameHasOneDefinition:
 
 
 class TestMcpToolsRoute:
-    """GET /api/apps/mochi/mcp-tools/{name} — the settings panel's discover action.
+    """POST /api/apps/mochi/mcp-tools/{name} — the settings panel's discover action.
 
     The panel must not call core's ``/api/mcp/servers/{name}``, which only has
     PUT/DELETE registered, so every discover took a 405 and both the api helper
     and the click handler swallowed it.
+
+    The probe is the gateway's own ``ctx.mcp_inventory`` (App Kit level 25). These
+    drive that real seam, with only the inventory rows, the scope files and the
+    process start replaced, so the consent rules they pin are the gateway's.
     """
 
     @staticmethod
@@ -1307,26 +1314,55 @@ class TestMcpToolsRoute:
         s.disabled = disabled
         return s
 
-    def _patch(self, monkeypatch, servers, probe=None, scopes=None):
-        # Patch the names bound INTO routes, not mcp_discovery's own attributes:
-        # routes imports them at module scope, so rebinding the source module
-        # would leave these handlers holding the real functions and the test
-        # would silently exercise a live probe.
-        from mochi.backend import routes as r
+    @staticmethod
+    def _inventory(monkeypatch, ctx):
+        """The real seam on *ctx*, its grant read as standing (declared and enabled)."""
+        from kiro_crew.apps import mcp_inventory_sdk
 
-        monkeypatch.setattr(r, "list_servers", lambda: list(servers))
+        monkeypatch.setattr(mcp_inventory_sdk, "grant_refusal", lambda _app: "")
+        monkeypatch.setattr(ctx, "mcp_inventory", mcp_inventory_sdk.McpInventorySDK("mochi"))
+
+    def _patch(self, monkeypatch, ctx, servers, probe=None, scopes=None):
+        # The rows and the process start are mcp_discovery's own names, which the
+        # seam looks up at call time; a live probe is never reached.
+        from kiro_crew import mcp_discovery
+        from kiro_crew.apps import mcp_inventory_sdk
+
+        self._inventory(monkeypatch, ctx)
+        monkeypatch.setattr(mcp_discovery, "list_servers", lambda: list(servers))
         if probe is not None:
-            monkeypatch.setattr(r, "probe_server", probe)
-        # The effective-disabled check scans every MCP scope on disk. Stub it so
-        # the suite never depends on the developer's own mcp.json (and never
-        # reads it): ``scopes`` is {scope: {name: spec}}, same shape as
-        # mcp_discovery._load_mcp_json_by_source.
+            monkeypatch.setattr(mcp_discovery, "probe_server", probe)
+        # The consent check reads every MCP scope on disk. Stub it so the suite
+        # never depends on the developer's own mcp.json (and never reads it):
+        # ``scopes`` is {scope: {name: spec}}.
         monkeypatch.setattr(
-            r, "_mcp_scope_specs_strict", lambda: [dict(m) for m in (scopes or {}).values()]
+            mcp_inventory_sdk,
+            "_scope_server_maps",
+            lambda: [dict(m) for m in (scopes or {}).values()],
         )
 
+    @staticmethod
+    def _scope_files(monkeypatch, ctx, servers, probe, *paths):
+        """The seam reading the real scope reader over *paths*, nothing else."""
+        from kiro_crew import mcp_discovery
+
+        TestMcpToolsRoute._inventory(monkeypatch, ctx)
+        monkeypatch.setattr(mcp_discovery, "list_servers", lambda: list(servers))
+        monkeypatch.setattr(mcp_discovery, "probe_server", probe)
+        monkeypatch.setattr(mcp_discovery, "_mcp_json_paths", lambda: tuple(paths))
+        monkeypatch.setattr(mcp_discovery, "_extra_scope_sources", lambda: [])
+
+    @staticmethod
+    def _recording_probe(called, status="ok"):
+        async def _probe(server):
+            called.append(server.name)
+            server.status = status
+            return server
+
+        return _probe
+
     @pytest.mark.asyncio
-    async def test_route_is_registered_for_get(self):
+    async def test_route_is_registered_for_post(self):
         """Guards the actual defect: the path existed but not for this method."""
         from aiohttp import web
 
@@ -1340,16 +1376,11 @@ class TestMcpToolsRoute:
         assert ("POST", "/api/apps/mochi/mcp-tools/{name}") in registered
 
     @pytest.mark.asyncio
-    async def test_returns_tools_as_objects(self, monkeypatch):
+    async def test_returns_tools_as_objects(self, monkeypatch, _registry_ctx):
         from mochi.backend import routes
 
         srv = self._server(tools=["alpha", "beta"])
-
-        async def _probe(server):
-            server.status = "ok"
-            return server
-
-        self._patch(monkeypatch, [srv], _probe)
+        self._patch(monkeypatch, _registry_ctx, [srv], self._recording_probe([]))
         req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
         resp = await routes._handle_mcp_tools_probe(req)
         assert resp.status == 200
@@ -1358,25 +1389,18 @@ class TestMcpToolsRoute:
         assert body["cached"] is False
 
     @pytest.mark.asyncio
-    async def test_non_string_tool_names_are_dropped(self, monkeypatch):
+    async def test_non_string_tool_names_are_dropped(self, monkeypatch, _registry_ctx):
         """A server answering a non-string ``name`` must not reach the panel.
 
-        Both extraction paths in ``mcp_discovery`` bind the name on truthiness
-        alone (``isinstance(t, dict) and (name := t.get("name", ""))``), so a
-        server returning ``{"name": {"x": 1}}`` puts a dict in ``server.tools``.
+        A server returning ``{"name": {"x": 1}}`` can put a dict in its tools.
         The panel renders each name as a React child and a non-primitive child
-        throws, blanking the settings tree — so this boundary narrows the shape
+        throws, blanking the settings tree — so the boundary narrows the shape
         instead of trusting upstream.
         """
         from mochi.backend import routes
 
         srv = self._server(tools=[{"x": 1}, "alpha", ["a"], "", 7, None, "beta"])
-
-        async def _probe(server):
-            server.status = "ok"
-            return server
-
-        self._patch(monkeypatch, [srv], _probe)
+        self._patch(monkeypatch, _registry_ctx, [srv], self._recording_probe([]))
         req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
         resp = await routes._handle_mcp_tools_probe(req)
         assert resp.status == 200
@@ -1386,7 +1410,7 @@ class TestMcpToolsRoute:
             assert isinstance(entry["name"], str) and entry["name"]
 
     @pytest.mark.asyncio
-    async def test_probe_error_prose_is_not_returned(self, monkeypatch):
+    async def test_probe_error_prose_is_not_returned(self, monkeypatch, _registry_ctx):
         """A server's own error text can carry a credential and this response
         reaches the dashboard, so the prose must not be on the wire at all."""
         from mochi.backend import routes
@@ -1398,7 +1422,7 @@ class TestMcpToolsRoute:
             server.error = "connect failed: https://example.test?token=SECRETVALUE"
             return server
 
-        self._patch(monkeypatch, [srv], _probe)
+        self._patch(monkeypatch, _registry_ctx, [srv], _probe)
         req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
         resp = await routes._handle_mcp_tools_probe(req)
         assert resp.status == 200
@@ -1408,28 +1432,24 @@ class TestMcpToolsRoute:
         assert body["status"] == "error", "status is how the panel learns the probe failed"
 
     @pytest.mark.asyncio
-    async def test_unknown_server_is_404(self, monkeypatch):
+    async def test_unknown_server_is_404(self, monkeypatch, _registry_ctx):
         from mochi.backend import routes
 
-        self._patch(monkeypatch, [self._server(name="other")])
+        self._patch(monkeypatch, _registry_ctx, [self._server(name="other")])
         req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
         resp = await routes._handle_mcp_tools_probe(req)
         assert resp.status == 404
+        assert json.loads(resp.text)["code"] == "server_not_found"
 
     @pytest.mark.asyncio
-    async def test_disabled_server_is_never_probed(self, monkeypatch):
-        """Probing SPAWNS the server. ``probe_all`` filters consent-disabled rows
-        before calling ``probe_server``; ``probe_server`` does not enforce it, so
-        this per-server entry point must, or it bypasses the consent gate."""
+    async def test_disabled_server_is_never_probed(self, monkeypatch, _registry_ctx):
+        """Probing SPAWNS the server, so a row switched off is refused before it."""
         from mochi.backend import routes
 
-        called = []
-
-        async def _probe(server):
-            called.append(server.name)
-            return server
-
-        self._patch(monkeypatch, [self._server(disabled=True)], _probe)
+        called: list[str] = []
+        self._patch(
+            monkeypatch, _registry_ctx, [self._server(disabled=True)], self._recording_probe(called)
+        )
         req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
         resp = await routes._handle_mcp_tools_probe(req)
         assert resp.status == 409
@@ -1437,86 +1457,67 @@ class TestMcpToolsRoute:
         assert called == [], "a disabled server must not be spawned"
 
     @pytest.mark.asyncio
-    async def test_toggle_disabled_in_kiro_global_scope_is_never_probed(self, monkeypatch):
-        """The bypass GPT caught: /api/mcp/toggle writes ``disabled: true`` into
-        the KIRO-GLOBAL mcp.json, but ``list_servers`` only sets
-        ``McpServerInfo.disabled`` from the Kiro Crew scope. A row introduced by a
-        retained agent entry therefore arrives with ``disabled = False`` even
-        though the user switched the server off in the dashboard, so a check that
-        reads only the row would spawn it. Row says enabled, scope says disabled
-        -> must refuse.
+    async def test_toggle_disabled_in_kiro_global_scope_is_never_probed(
+        self, monkeypatch, _registry_ctx
+    ):
+        """/api/mcp/toggle writes ``disabled: true`` into the KIRO-GLOBAL mcp.json,
+        while the row can arrive with ``disabled = False``. Row says enabled,
+        scope says disabled -> must refuse.
         """
         from mochi.backend import routes
 
-        called = []
-
-        async def _probe(server):
-            called.append(server.name)
-            return server
-
+        called: list[str] = []
         self._patch(
             monkeypatch,
+            _registry_ctx,
             [self._server(disabled=False)],
-            _probe,
+            self._recording_probe(called),
             scopes={"kiroGlobal": {"srv": {"command": "node", "disabled": True}}},
         )
-        req = _owner_request(
-            "POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"}
-        )
+        req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
         resp = await routes._handle_mcp_tools_probe(req)
         assert resp.status == 409
         assert json.loads(resp.text)["code"] == "server_disabled"
         assert called == [], "a server disabled in any scope must not be spawned"
 
     @pytest.mark.asyncio
-    async def test_scope_scan_failure_fails_closed(self, monkeypatch):
+    async def test_scope_scan_failure_fails_closed(self, monkeypatch, _registry_ctx):
         """A scan that raises must refuse the probe, not fall through to it."""
+        from kiro_crew.apps import mcp_inventory_sdk
         from mochi.backend import routes
 
-        called = []
-
-        async def _probe(server):
-            called.append(server.name)
-            return server
-
-        self._patch(monkeypatch, [self._server(disabled=False)], _probe)
+        called: list[str] = []
+        self._patch(
+            monkeypatch, _registry_ctx, [self._server(disabled=False)], self._recording_probe(called)
+        )
 
         def _boom():
             raise OSError("unreadable")
 
-        monkeypatch.setattr(routes, "_mcp_scope_specs_strict", _boom)
-        req = _owner_request(
-            "POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"}
-        )
+        monkeypatch.setattr(mcp_inventory_sdk, "_scope_server_maps", _boom)
+        req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
         resp = await routes._handle_mcp_tools_probe(req)
         assert resp.status == 409
+        assert json.loads(resp.text)["code"] == "server_disabled"
         assert called == [], "a failed consent scan must not spawn the server"
 
     @pytest.mark.asyncio
-    async def test_raw_scoped_key_disable_blocks_the_canonical_row(self, monkeypatch):
-        """Second bypass GPT caught: ``list_servers`` CANONICALIZES row names, so
-        a server configured as ``npm:@playwright/mcp`` is reported as
-        ``playwright-mcp``. The scope dict is still keyed by the RAW name, so an
-        exact lookup finds no ``disabled: true`` — and the canonical row can be
-        retained from the agent config, which is what makes it probeable.
+    async def test_raw_scoped_key_disable_blocks_the_canonical_row(
+        self, monkeypatch, _registry_ctx
+    ):
+        """Discovery CANONICALIZES row names, so a server configured as
+        ``npm:@playwright/mcp`` is reported as ``playwright-mcp`` while the scope
+        is keyed by the RAW name; an exact lookup would find no ``disabled``.
         """
         from mochi.backend import routes
 
-        called = []
-
-        async def _probe(server):
-            called.append(server.name)
-            return server
-
+        called: list[str] = []
         self._patch(
             monkeypatch,
+            _registry_ctx,
             [self._server(name="playwright-mcp", disabled=False)],
-            _probe,
-            scopes={
-                "kiroGlobal": {
-                    "npm:@playwright/mcp": {"command": "npx", "disabled": True}
-                }
-            },
+            self._recording_probe(called),
+            scopes={"kiroGlobal": {"npm:@playwright/mcp": {"command": "npx", "disabled": True}}},
         )
         req = _owner_request(
             "POST",
@@ -1529,39 +1530,28 @@ class TestMcpToolsRoute:
         assert called == [], "a raw-keyed disable must block the canonical row"
 
     @pytest.mark.asyncio
-    async def test_unreadable_scope_refuses_instead_of_probing(self, monkeypatch, tmp_path):
+    async def test_unreadable_scope_refuses_instead_of_probing(
+        self, monkeypatch, tmp_path, _registry_ctx
+    ):
         """An unusable scope means the consent state is UNKNOWN, not absent.
 
-        ``mcp_discovery._load_mcp_json_by_source`` logs and skips a file it
-        cannot parse, so a scope holding the ``disabled: true`` simply vanishes
-        and the row looks enabled — the fail-OPEN GPT caught. This drives the
-        real reader against a malformed file on disk (no stub) to prove the
-        propagate-and-refuse path, rather than asserting on a mocked raise.
+        A reader that skips a file it cannot parse would drop a scope holding the
+        ``disabled: true`` and the row would look enabled. This drives the real
+        reader against a malformed file on disk (no stub).
         """
         from mochi.backend import routes
 
-        called = []
-
-        async def _probe(server):
-            called.append(server.name)
-            return server
-
+        called: list[str] = []
         bad = tmp_path / "broken-mcp.json"
         bad.write_text("{ this is not json", encoding="utf-8")
-        monkeypatch.setattr(
-            routes.mcp_discovery, "_mcp_json_paths", lambda: (bad,)
+        self._scope_files(
+            monkeypatch,
+            _registry_ctx,
+            [self._server(disabled=False)],
+            self._recording_probe(called),
+            bad,
         )
-        monkeypatch.setattr(
-            routes.mcp_discovery, "_extra_scope_sources", lambda: []
-        )
-        from mochi.backend import routes as r
-
-        monkeypatch.setattr(r, "list_servers", lambda: [self._server(disabled=False)])
-        monkeypatch.setattr(r, "probe_server", _probe)
-
-        req = _owner_request(
-            "POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"}
-        )
+        req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
         resp = await routes._handle_mcp_tools_probe(req)
         assert resp.status == 409
         assert called == [], "an unreadable scope must not fall through to a probe"
@@ -1573,86 +1563,126 @@ class TestMcpToolsRoute:
         ids=["servers-list", "servers-string", "doc-list", "doc-string"],
     )
     async def test_malformed_scope_shape_refuses_instead_of_probing(
-        self, monkeypatch, tmp_path, doc
+        self, monkeypatch, tmp_path, doc, _registry_ctx
     ):
-        """Parseable-but-wrong SHAPE is unreadable too.
+        """Parseable-but-wrong SHAPE is unreadable too: ``{"mcpServers": []}``
+        must not drop a scope that may hold the ``disabled: true``."""
+        from mochi.backend import routes
 
-        The earlier fix propagated read/parse errors but still SKIPPED a scope
-        whose shape was wrong, so ``{"mcpServers": []}`` dropped a scope that may
-        hold the ``disabled: true`` and the consent check went back to
-        fail-OPEN — the same defect one layer down.
-        """
-        from mochi.backend import routes as r
-
-        called = []
-
-        async def _probe(server):
-            called.append(server.name)
-            return server
-
+        called: list[str] = []
         bad = tmp_path / "shape-mcp.json"
         bad.write_text(doc, encoding="utf-8")
-        monkeypatch.setattr(r.mcp_discovery, "_mcp_json_paths", lambda: (bad,))
-        monkeypatch.setattr(r.mcp_discovery, "_extra_scope_sources", lambda: [])
-        monkeypatch.setattr(r, "list_servers", lambda: [self._server(disabled=False)])
-        monkeypatch.setattr(r, "probe_server", _probe)
-
-        req = _owner_request(
-            "POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"}
+        self._scope_files(
+            monkeypatch,
+            _registry_ctx,
+            [self._server(disabled=False)],
+            self._recording_probe(called),
+            bad,
         )
-        resp = await r._handle_mcp_tools_probe(req)
+        req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
+        resp = await routes._handle_mcp_tools_probe(req)
         assert resp.status == 409
         assert called == [], f"malformed scope {doc!r} must not fall through to a probe"
 
-    def test_absent_mcp_servers_key_is_legitimately_empty(self, monkeypatch, tmp_path):
-        """Guard the fix against over-reaching: a config with NO ``mcpServers``
-        key is a valid empty scope, not a malformed one, and must not raise."""
-        from mochi.backend import routes as r
-
-        ok = tmp_path / "empty-mcp.json"
-        ok.write_text('{"someOtherKey": 1}', encoding="utf-8")
-        monkeypatch.setattr(r.mcp_discovery, "_mcp_json_paths", lambda: (ok,))
-        monkeypatch.setattr(r.mcp_discovery, "_extra_scope_sources", lambda: [])
-        assert r._mcp_scope_specs_strict() == []
-
     @pytest.mark.asyncio
-    async def test_blank_name_is_400(self, monkeypatch):
+    async def test_a_scope_without_servers_switches_nothing_off(
+        self, monkeypatch, tmp_path, _registry_ctx
+    ):
+        """Guard the fail-closed reads against over-reaching: a config with NO
+        ``mcpServers`` key is a valid empty scope, and the probe runs."""
         from mochi.backend import routes
 
-        self._patch(monkeypatch, [])
+        called: list[str] = []
+        ok = tmp_path / "empty-mcp.json"
+        ok.write_text('{"someOtherKey": 1}', encoding="utf-8")
+        self._scope_files(
+            monkeypatch,
+            _registry_ctx,
+            [self._server(disabled=False)],
+            self._recording_probe(called),
+            ok,
+        )
+        req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
+        resp = await routes._handle_mcp_tools_probe(req)
+        assert resp.status == 200, resp.text
+        assert called == ["srv"]
+
+    @pytest.mark.asyncio
+    async def test_blank_name_is_400(self, monkeypatch, _registry_ctx):
+        from mochi.backend import routes
+
+        self._patch(monkeypatch, _registry_ctx, [])
         req = _owner_request("POST", "/api/apps/mochi/mcp-tools/ ", match_info={"name": "  "})
         resp = await routes._handle_mcp_tools_probe(req)
         assert resp.status == 400
 
     @pytest.mark.asyncio
-    async def test_concurrent_probe_is_rejected(self, monkeypatch):
+    async def test_concurrent_probe_is_rejected(self, monkeypatch, _registry_ctx):
         """Click-spam must not spawn one process per click."""
+        from kiro_crew.apps import mcp_inventory_sdk
         from mochi.backend import routes
 
-        async def _probe(server):
-            return server
-
-        self._patch(monkeypatch, [self._server()], _probe)
-        routes._mcp_probe_inflight.add("srv")
+        called: list[str] = []
+        self._patch(monkeypatch, _registry_ctx, [self._server()], self._recording_probe(called))
+        mcp_inventory_sdk._PROBING.add("srv")
         try:
             req = _owner_request(
                 "POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"}
             )
             resp = await routes._handle_mcp_tools_probe(req)
         finally:
-            routes._mcp_probe_inflight.discard("srv")
+            mcp_inventory_sdk._PROBING.discard("srv")
         assert resp.status == 409
         assert json.loads(resp.text)["code"] == "probe_in_progress"
+        assert called == []
 
     @pytest.mark.asyncio
-    async def test_inflight_cleared_when_probe_raises(self, monkeypatch):
+    async def test_a_probe_that_raises_answers_an_error_status(self, monkeypatch, _registry_ctx):
+        from kiro_crew.apps import mcp_inventory_sdk
         from mochi.backend import routes
 
         async def _probe(server):
             raise RuntimeError("boom")
 
-        self._patch(monkeypatch, [self._server()], _probe)
+        self._patch(monkeypatch, _registry_ctx, [self._server()], _probe)
         req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
-        with pytest.raises(RuntimeError):
-            await routes._handle_mcp_tools_probe(req)
-        assert "srv" not in routes._mcp_probe_inflight
+        resp = await routes._handle_mcp_tools_probe(req)
+        assert resp.status == 200
+        assert json.loads(resp.text)["status"] == "error"
+        assert "boom" not in resp.text
+        assert "srv" not in mcp_inventory_sdk._PROBING
+
+    @pytest.mark.asyncio
+    async def test_no_inventory_grant_starts_nothing(self, monkeypatch, _registry_ctx):
+        """Without ``permissions.mcpInventory`` the context has no inventory: refuse."""
+        from kiro_crew import mcp_discovery
+        from mochi.backend import routes
+
+        called: list[str] = []
+        monkeypatch.setattr(mcp_discovery, "probe_server", self._recording_probe(called))
+        monkeypatch.setattr(_registry_ctx, "mcp_inventory", None)
+        req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
+        resp = await routes._handle_mcp_tools_probe(req)
+        assert resp.status == 403
+        assert json.loads(resp.text)["code"] == "mcp_inventory_refused"
+        assert called == []
+
+    @pytest.mark.asyncio
+    async def test_a_withdrawn_grant_starts_nothing(self, monkeypatch, _registry_ctx):
+        """The seam reads the grant on every call; a refusal maps to a 403."""
+        from kiro_crew import mcp_discovery
+        from kiro_crew.apps import mcp_inventory_sdk
+        from mochi.backend import routes
+
+        called: list[str] = []
+        monkeypatch.setattr(mcp_discovery, "list_servers", lambda: [self._server()])
+        monkeypatch.setattr(mcp_discovery, "probe_server", self._recording_probe(called))
+        monkeypatch.setattr(mcp_inventory_sdk, "grant_refusal", lambda _app: "not_enabled")
+        monkeypatch.setattr(
+            _registry_ctx, "mcp_inventory", mcp_inventory_sdk.McpInventorySDK("mochi")
+        )
+        req = _owner_request("POST", "/api/apps/mochi/mcp-tools/srv", match_info={"name": "srv"})
+        resp = await routes._handle_mcp_tools_probe(req)
+        assert resp.status == 403
+        assert json.loads(resp.text)["code"] == "mcp_inventory_refused"
+        assert called == []

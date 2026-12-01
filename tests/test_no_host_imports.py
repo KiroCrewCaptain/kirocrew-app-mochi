@@ -1,17 +1,19 @@
-"""Only ``_host.py`` reaches Kiro Crew, and only by name.
+"""Only ``_host.py`` reaches Kiro Crew, and only the public backend SDK, by name.
 
-The gateway's public surface for an app is the ``AppContext`` its hooks get and
-the structural route records the registry accepts. Mochi also uses host modules
-no App Kit seam provides yet (see PORTING.md), and those are resolved from the
-running gateway in ``_host.py`` alone, through ``importlib`` by name, so a missing
-one refuses the operation instead of breaking the module load. No other app
-module may import ``kiro_crew`` in any form, and ``_host.py`` has no ``kiro_crew``
-import statement either.
+The gateway's public surface for an app is the ``AppContext`` its hooks get, the
+structural route records the registry accepts, and the backend SDK
+(``kiro_crew.apps.backend_sdk``). ``_host.py`` resolves the SDK from the running
+gateway through ``importlib`` by name, so a missing name refuses the operation
+instead of breaking the module load. No other app module may import
+``kiro_crew`` in any form, ``_host.py`` has no ``kiro_crew`` import statement
+either, and the one module path it names is the SDK's: a private module path
+moves with the wheel.
 """
 
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,7 +50,10 @@ def _host_imports(path: Path) -> list[str]:
 def _names_the_host_package(path: Path) -> bool:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     return any(
-        isinstance(node, ast.Constant) and node.value == "kiro_crew" for node in ast.walk(tree)
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and (node.value == "kiro_crew" or node.value.startswith("kiro_crew."))
+        for node in ast.walk(tree)
     )
 
 
@@ -65,3 +70,30 @@ def test_no_app_module_imports_kiro_crew() -> None:
 def test_only_the_host_shim_names_the_host_package() -> None:
     naming = [str(p.relative_to(ROOT)) for p in _app_sources() if _names_the_host_package(p)]
     assert naming == ["_host.py"]
+
+
+def _host_strings(path: Path) -> list[str]:
+    """Every string constant in *path* that spells a ``kiro_crew`` module path."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    return [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and re.fullmatch(r"kiro_crew(\.[a-z_]+)*", node.value)
+    ]
+
+
+def test_the_host_shim_names_only_the_public_backend_sdk() -> None:
+    """A private module path (``kiro_crew.mcp_discovery``, ``kiro_crew.hooks``, ...)
+    moves with the wheel; the backend SDK is the stable spelling of the same controls."""
+    assert sorted(set(_host_strings(ROOT / "_host.py"))) == ["kiro_crew.apps.backend_sdk"]
+
+
+def test_no_other_module_spells_a_host_module_path() -> None:
+    naming = {
+        str(p.relative_to(ROOT)): _host_strings(p)
+        for p in _app_sources()
+        if p.name != "_host.py"
+    }
+    assert {k: v for k, v in naming.items() if v} == {}

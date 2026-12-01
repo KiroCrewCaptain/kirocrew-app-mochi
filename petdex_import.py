@@ -33,10 +33,11 @@ from urllib.parse import urlparse
 import aiohttp
 
 from .windows_names import is_windows_reserved
-from ._host import need
+from ._host import require_sdk, sdk
 
-SNIFF_BYTES = need("messaging.raster", "SNIFF_BYTES")
-sniff_raster_mime = need("messaging.raster", "sniff_raster_mime")
+SNIFF_BYTES = sdk("RASTER_SNIFF_BYTES")
+sniff_raster_mime = sdk("sniff_raster_mime")
+read_bytes_nofollow = sdk("read_bytes_nofollow")
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +68,7 @@ _TIMEOUT_SECS = 30
 
 #: Accepted sheet formats. The renderer decodes the sheet in an <img>, so the
 #: browser is the real parser -- this only keeps non-images out. Detection is
-#: the shared raster sniffer (:mod:`kiro_crew.messaging.raster`); this local
+#: the gateway's raster sniffer (the backend SDK's ``sniff_raster_mime``); this local
 #: allowlist keeps the accept-set exactly as before (notably: BMP, which the
 #: sniffer knows, stays rejected here).
 _ALLOWED_SHEET_MIMES = frozenset({"image/png", "image/gif", "image/jpeg", "image/webp"})
@@ -290,6 +291,27 @@ def _find_sheet(pet_dir: Path, meta: dict[str, str]) -> Path | None:
     return None
 
 
+def _read_pet_text(path: Path, pet_dir: Path) -> str:
+    """The UTF-8 text of *path*, a file of the pet folder *pet_dir*.
+
+    The backend SDK's ``read_bytes_nofollow``: the open refuses a link at the
+    final name, then the opened descriptor is checked (sensitive, hardlinked, not
+    a regular file, or outside *pet_dir*), under the gateway's general size cap.
+    A refusal raises ``PermissionError``, as the gateway's own text reader does.
+    """
+    FileTooLargeError = require_sdk("FileTooLargeError")
+    try:
+        data = read_bytes_nofollow(str(path), within_root=str(pet_dir))
+    except FileTooLargeError as err:
+        raise PermissionError("the file is too large") from err
+    if data is None:
+        raise PermissionError("the file was refused by the read gate or could not be read")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as err:
+        raise PermissionError("the file is not UTF-8 text") from err
+
+
 def list_installed() -> list[dict[str, Any]]:
     """List pets the petdex CLI has installed. Never raises: an unreadable or
     absent folder is an empty list, because this drives a picker."""
@@ -304,13 +326,11 @@ def list_installed() -> list[dict[str, Any]]:
         if not pet_json.is_file():
             continue
         try:
-            from ._host import require
-            safe_read_file = require("hooks", "safe_read_file")
-
-            # Route through the sensitive-path gate: a pet.json symlinked into a
-            # protected location (~/.aws, ~/.ssh, the crew trust-root, …) is
-            # refused here and the pet is skipped, never surfaced in the picker.
-            meta = parse_pet_json(safe_read_file(str(pet_json)))
+            # Through the gateway's read gate: a pet.json that is a link (into
+            # ~/.aws, ~/.ssh, the crew trust-root, anywhere), a hardlink, outside
+            # the pet's folder or sensitive is refused here and the pet is
+            # skipped, never surfaced in the picker.
+            meta = parse_pet_json(_read_pet_text(pet_json, entry))
             if _find_sheet(entry, meta) is None:
                 continue
             found.append(
@@ -327,21 +347,19 @@ def list_installed() -> list[dict[str, Any]]:
 
 def read_installed(slug: str) -> dict[str, Any]:
     """Read an installed pet from disk. Same shape as :func:`fetch_pet`."""
-    from ._host import require
-    FileTooLargeError = require("hooks", "FileTooLargeError")
-    safe_read_file = require("hooks", "safe_read_file")
-    safe_read_file_bytes = require("hooks", "safe_read_file_bytes")
+    FileTooLargeError = require_sdk("FileTooLargeError")
 
     pet_dir = _resolve_pet_dir(slug)
     pet_json = pet_dir / _PET_JSON_NAME
     if not pet_json.is_file():
         raise PetdexError(f"no installed pet named {slug!r}")
-    # Route both reads through the sensitive-path gate. An installed pet.json or
-    # spritesheet symlinked into a protected location (~/.aws, ~/.ssh, the crew
-    # trust-root, …) is refused here, so a crafted pet cannot exfiltrate a
-    # credential file's bytes back to the caller as base64 "image" data.
+    # Route both reads through the gateway's read gate. An installed pet.json or
+    # spritesheet that is a link (into ~/.aws, ~/.ssh, the crew trust-root,
+    # anywhere), a hardlink, outside the pet's folder or sensitive is refused
+    # here, so a crafted pet cannot exfiltrate a credential file's bytes back to
+    # the caller as base64 "image" data.
     try:
-        raw_meta = safe_read_file(str(pet_json))
+        raw_meta = _read_pet_text(pet_json, pet_dir)
     except PermissionError as err:
         raise PetdexError(f"cannot read pet {slug!r}: {err}")
     meta = parse_pet_json(raw_meta)
@@ -356,10 +374,12 @@ def read_installed(slug: str) -> dict[str, Any]:
     except OSError as err:
         raise PetdexError(f"cannot read spritesheet for {slug!r}: {err}")
     try:
-        sheet = safe_read_file_bytes(str(sheet_path))
+        sheet = read_bytes_nofollow(
+            str(sheet_path), within_root=str(pet_dir), max_bytes=_MAX_SHEET_BYTES
+        )
     except FileTooLargeError:
         raise PetdexError("that pet's spritesheet is too large")
-    if sheet is None:  # rejected by the sensitive-path gate, or unreadable
+    if sheet is None:  # refused by the read gate, or unreadable
         raise PetdexError(f"cannot read spritesheet for {slug!r}")
     if len(sheet) > _MAX_SHEET_BYTES:  # belt-and-suspenders against a TOCTOU grow
         raise PetdexError("that pet's spritesheet is too large")

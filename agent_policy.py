@@ -3,43 +3,48 @@
 kiro-cli loads every server in the GLOBAL ``~/.kiro/settings/mcp.json`` into an
 agent regardless of that agent's own config; there is no "off" switch. The only
 way to keep a server out of an agent's reach is to re-declare it in the agent's
-own ``mcpServers`` with its tools disabled. The original standalone Mochi did
-exactly this with hand-maintained tool lists per server.
+own ``mcpServers`` switched off. The original standalone Mochi did exactly this
+with hand-maintained tool lists per server.
 
-This module produces the same effect from live data instead of hardcoded lists:
+This module writes ``agent_mcp_policy.json`` in the app's data dir, which the
+gateway applies every time it writes the app's agents (enable, boot, update, and
+``ctx.refresh_agents``):
 
 * ``mochi.extraMcpServers`` (what the user turned on in Settings -> MCP) becomes
   the GRANT list, with per-server ``autoApprove`` / ``disabledTools`` and
   per-agent scoping (``chat`` -> the foreground agent, ``bg`` -> the background
   one).
-* every other ambient server becomes a NEUTRALIZE entry carrying its real tool
-  names, discovered from the MCP probe cache.
+* every agent entry carries ``neutralizeAmbient: true`` (App Kit level 28): the
+  gateway switches off EVERY server of the global MCP config the entry does not
+  grant, read when it writes the agent, so a server the user adds later is
+  denied at the next write without this app enumerating anything.
+* every other server of the operator's inventory (``ctx.mcp_inventory``, server
+  and tool names only) is also listed under ``neutralize`` with its known tool
+  names, so a denied server has each tool disabled too, the original's defense
+  in depth for a kiro-cli that predates the server-level switch.
 
-**Fail-closed on unknown tools.** Every ungranted ambient server becomes a
-NEUTRALIZE entry, INCLUDING one whose tools have not been probed yet (empty
-list). The bridge disables a neutralized server at the SERVER level
-(``disabled: true``), so an empty tool list still fully denies it — there is no
-"hollow deny" to fear, and deferring the unprobed case to an audit-only list
-would be a fail-open that lets Mochi retain ambient access to that server.
-
-**Fail-closed on unknown SERVERS too.** The ambient set is unioned from the probe
-cache AND the global config, because the cache both can fail and can lag. Taking
-it from the cache alone made an enumeration failure look like "nothing to deny"
-and silently restored Mochi's ambient reach — see :func:`_ambient_servers`.
+**Fail-closed on unknown servers and tools.** The deny side never depends on the
+inventory: ``neutralizeAmbient`` covers every global server whether or not it
+was ever probed, and the gateway refuses to write an agent at all when it cannot
+read the global config under that key (it keeps the spec it wrote last). An
+inventory that cannot be read only drops the per-tool lists. A gateway below
+level 28 ignores the key, so :func:`apply_policy` refuses there.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from . import _host
 from .soul_loader import rendered_bg_prompt_path, rendered_prompt_path
-from ._host import need
+from ._host import sdk
 
-atomic_write = need("atomic_write", "atomic_write")
-loads_user_json = need("user_json", "loads_user_json")
+atomic_write = sdk("atomic_write")
 
 logger = logging.getLogger(__name__)
 
@@ -105,68 +110,45 @@ def _normalise_entries(raw: Any) -> list[dict[str, Any]]:
     return out
 
 
-def _configured_server_names() -> list[str]:
-    """Ambient server NAMES straight from the user's global MCP config.
+async def inventory_tools(ctx: Any) -> dict[str, list[str]]:
+    """Server name -> known tool names, from the operator's MCP inventory.
 
-    Reads exactly the file kiro-cli itself loads ambient servers from, which is
-    what makes it authoritative here.
-
-    Read-only and best-effort. An unreadable or malformed file yields ``[]``, and
-    that is NOT a fail-open: it is the same file kiro-cli reads to decide which
-    ambient servers to load, so a file it cannot parse loads nothing for Mochi to
-    deny either. Contrast the probe cache, whose failure says nothing about what
-    kiro-cli loaded — which is the case :func:`_ambient_servers` exists to cover.
+    ``ctx.mcp_inventory`` (App Kit level 25, ``permissions.mcpInventory``): the
+    server names and the tool names the gateway's probe cache holds, never a
+    server's command or environment. Best effort, and that is not a fail-open:
+    the deny side is ``neutralizeAmbient``, which the gateway applies to every
+    global server whatever this read answers, so an inventory that is refused or
+    unreadable only drops the per-tool lists.
     """
-    config = Path.home() / ".kiro" / "settings" / "mcp.json"
+    inventory = _host.mcp_inventory(ctx)
+    if inventory is None:
+        return {}
     try:
-        raw = loads_user_json(config.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return []  # no global servers configured at all
-    except Exception as exc:  # noqa: BLE001 — a malformed global file is not our error
-        logger.warning("Mochi policy: cannot read global mcp.json: %s", exc)
-        return []
-    specs = raw.get("mcpServers")
-    if not isinstance(specs, dict):
-        return []
-    return [name for name in specs if isinstance(name, str) and name]
-
-
-def _ambient_servers() -> dict[str, list[str]]:
-    """Ambient server name -> known tool names, from TWO independent sources.
-
-    * the MCP probe cache (``mcp_discovery``) — names AND real tool names;
-    * the global MCP config (:func:`_configured_server_names`) — names only.
-
-    Unioned, not tried in order, and that is the security-relevant part. Building
-    the map from the probe cache ALONE was a fail-open with two triggers: the
-    cache can be unavailable (import or listing error), and it also LAGS — a
-    server the user just added to the global config is already ambient because
-    kiro-cli loads it, before anything has probed it. Either way the map came
-    back empty, every ``neutralize`` map was empty, and an empty map is
-    indistinguishable from "nothing to deny": Mochi silently kept ambient reach
-    to servers the user never granted it.
-
-    A name with no tools denies completely — the bridge writes ``disabled: true``
-    at the SERVER level — so the config-only half is a full denial, not a partial
-    one. Tools from the probe cache are an enrichment, not a requirement.
-    """
+        answer = await inventory.servers()
+    except Exception as exc:  # noqa: BLE001 - the per-tool lists are an enrichment
+        logger.warning("Mochi policy: MCP inventory unavailable: %s", type(exc).__name__)
+        return {}
+    if getattr(answer, "refused", ""):
+        logger.warning("Mochi policy: MCP inventory refused: %s", answer.refused)
+        return {}
     tools: dict[str, list[str]] = {}
-    try:
-        from ._host import require
-        list_servers = require("mcp_discovery", "list_servers")
-
-        for server in list_servers():
-            tools[server.name] = list(getattr(server, "tools", []) or [])
-    except Exception as exc:  # noqa: BLE001 — the probe cache is an enrichment
-        logger.warning("Mochi policy: MCP discovery unavailable: %s", exc)
-
-    for name in _configured_server_names():
-        tools.setdefault(name, [])
+    for server in getattr(answer, "servers", ()) or ():
+        name = getattr(server, "name", None)
+        if isinstance(name, str) and name:
+            tools[name] = [t for t in getattr(server, "tools", ()) or () if isinstance(t, str)]
     return tools
 
 
-def build_policy(settings: dict[str, Any], data_dir: Path | None = None) -> dict[str, Any]:
-    """Compute the policy document from Mochi's settings + live MCP discovery.
+def build_policy(
+    settings: dict[str, Any],
+    data_dir: Path | None = None,
+    ambient: Mapping[str, list[str]] | None = None,
+) -> dict[str, Any]:
+    """Compute the policy document from Mochi's settings and the MCP inventory.
+
+    *ambient* is :func:`inventory_tools`' answer, server name -> known tool names;
+    ``None`` lists no server under ``neutralize``, and every agent entry still
+    carries ``neutralizeAmbient``, which is the deny.
 
     When *data_dir* is given, each agent also gets its system prompt pinned to the
     rendered prompt file in that directory. The prompt is GENERATED (it carries the
@@ -174,7 +156,7 @@ def build_policy(settings: dict[str, Any], data_dir: Path | None = None) -> dict
     be stated at runtime — the packaged agent template cannot name it.
     """
     entries = _normalise_entries(settings.get("extraMcpServers"))
-    ambient = _ambient_servers()
+    ambient = dict(ambient or {})
 
     granted: dict[str, dict[str, dict[str, Any]]] = {CHAT_AGENT: {}, BG_AGENT: {}}
     for entry in entries:
@@ -218,16 +200,18 @@ def build_policy(settings: dict[str, Any], data_dir: Path | None = None) -> dict
                 continue
             if name == _OWN_SERVER_PREFIX or name.startswith(_OWN_SERVER_PREFIX + ":"):
                 continue
-            # Neutralize EVERY ungranted ambient server, including one whose
-            # tools have not been probed yet (empty list). The bridge writes
-            # ``disabled: true`` at the SERVER level (not just disabledTools),
-            # so an empty tool list still fully denies the server. Deferring the
-            # unprobed case to an audit-only list was a fail-open: it let Mochi
-            # retain ambient access to any not-yet-probed global MCP server.
-            neutralize[name] = tools
+            # Every ungranted inventory server, including one whose tools have
+            # not been probed yet (empty list): the bridge writes ``disabled:
+            # true`` at the SERVER level, so an empty tool list still fully
+            # denies it, and a listed tool is disabled as well.
+            neutralize[name] = list(tools)
         agents[agent] = {
             "servers": servers,
             "neutralize": neutralize,
+            # The deny that needs no inventory: the gateway switches off every
+            # server of the global MCP config this entry does not grant, read
+            # each time it writes the agent (App Kit level 28).
+            "neutralizeAmbient": True,
         }
 
     if data_dir is not None:
@@ -247,11 +231,34 @@ def build_policy(settings: dict[str, Any], data_dir: Path | None = None) -> dict
     return {"version": 1, "agents": agents}
 
 
-def write_policy(data_dir: Path, settings: dict[str, Any]) -> dict[str, Any]:
-    """Persist the policy where the framework's agent materializer reads it."""
-    policy = build_policy(settings, data_dir)
-    atomic_write(policy_path(data_dir), json.dumps(policy, indent=2) + "\n")
-    return policy
+def write_policy(
+    data_dir: Path,
+    settings: dict[str, Any],
+    ambient: Mapping[str, list[str]] | None = None,
+) -> tuple[dict[str, Any], bool]:
+    """Persist the policy where the gateway's agent writer reads it.
+
+    Returns the policy and whether the file changed: an unchanged file is the one
+    the gateway's last write of the agents already applied. Blocking file I/O.
+    """
+    policy = build_policy(settings, data_dir, ambient)
+    body = json.dumps(policy, indent=2) + "\n"
+    path = policy_path(data_dir)
+    try:
+        changed = path.read_text(encoding="utf-8") != body
+    except (OSError, UnicodeDecodeError):
+        changed = True
+    if changed:
+        atomic_write(path, body)
+    return policy, changed
+
+
+async def write_policy_async(
+    ctx: Any, data_dir: Path, settings: dict[str, Any]
+) -> tuple[dict[str, Any], bool]:
+    """:func:`write_policy` with the inventory's tool lists, the write off the loop."""
+    ambient = await inventory_tools(ctx)
+    return await asyncio.to_thread(write_policy, data_dir, settings, ambient)
 
 
 class PolicyNotMaterialized(RuntimeError):
@@ -259,55 +266,66 @@ class PolicyNotMaterialized(RuntimeError):
 
     A distinct type because the caller must treat it as fail-closed rather than as
     a warning: kiro-cli loads every server in the global MCP config into an agent
-    regardless of that agent's own config, so until the ``neutralize`` entries are
-    materialized the agent HAS ambient reach to every ungranted server. On a first
-    enable there is no earlier materialization to fall back on, so starting anyway
-    is exactly the access this whole module exists to remove.
+    regardless of that agent's own config, so until the policy is materialized the
+    agent HAS ambient reach to every ungranted server. On a first enable there is
+    no earlier materialization to fall back on, so starting anyway is exactly the
+    access this whole module exists to remove.
     """
 
 
-def apply_policy(data_dir: Path, settings: dict[str, Any]) -> dict[str, Any]:
-    """Write the policy AND re-materialize the app's agent configs.
+async def refresh_agents(ctx: Any) -> None:
+    """Have the gateway rewrite this app's agents now, or raise.
 
-    The policy is written to disk first, unconditionally: it is what the gateway's
-    startup reconcile picks up, so persisting it is useful even when this
-    materialization fails.
+    ``ctx.refresh_agents`` (App Kit level 22): the gateway rewrites only the agents
+    this app's manifest declares, while the owner's enable stands, under the app's
+    lifecycle lock. Raises :class:`PolicyNotMaterialized` when the host has no such
+    seam or is below the level that applies ``neutralizeAmbient``, when the
+    rewrite is refused (``not_enabled``, ``timed_out``) or raises, and when it
+    rewrote fewer agents than the manifest declares: the agent that got skipped is
+    the one left holding ambient reach. Not raised when the manifest declares no
+    agent: then no Mochi agent config exists for kiro-cli to load.
 
-    Raises :class:`PolicyNotMaterialized` when the refresh does not land,
-    including the case where ``refresh_app_agents`` returns an EMPTY list — a
-    warning there ("applied to 0 agent config(s)") reads as success. Swallowing
-    either one leaves the caller believing the deny policy is in force when it
-    is not.
-
-    Not raised when the app has NO registered agent configs: there is then nothing
-    for kiro-cli to load either, so nothing holds ambient reach.
+    The answer from the app's own enable or disable hook is ``timed_out``: the
+    lock is not re-entrant, so a hook defers this until it has returned.
     """
-    policy = write_policy(data_dir, settings)
+    if _host.sdk_level(ctx) < _host.HOST_SDK_LEVEL:
+        raise PolicyNotMaterialized(
+            f"this Kiro Crew is below App Kit level {_host.HOST_SDK_LEVEL}, which applies "
+            "neutralizeAmbient, so the deny policy cannot be put in force"
+        )
+    refresh = getattr(ctx, "refresh_agents", None)
+    if not callable(refresh):
+        raise PolicyNotMaterialized("this Kiro Crew cannot rewrite the app's agents")
     try:
-        from ._host import require
-        get_app_manifest = require("apps.bridges", "get_app_manifest")
-        refresh_app_agents = require("apps.bridges", "refresh_app_agents")
-
-        refreshed = refresh_app_agents("mochi")
+        result = await refresh()
     except Exception as exc:
         raise PolicyNotMaterialized(f"agent refresh raised: {exc}") from exc
-
-    # Compared against what the MANIFEST declares, not a hardcoded count and not
-    # the policy's own agent list. `refresh_app_agents` returns an empty list both
-    # when it fails AND when there is simply nothing registered to write to (no
-    # manifest agents, or an app that owns its own resources) — and the second is
-    # not a fail-open, because then no Mochi agent config exists for kiro-cli to
-    # load in the first place. Treating every empty result as a failure fired in
-    # every environment where the app is not registry-installed.
-    declared = getattr(get_app_manifest("mochi"), "agents", None) or []
+    refused = getattr(result, "refused", "")
+    if refused:
+        raise PolicyNotMaterialized(f"agent refresh refused: {refused}")
+    declared = getattr(result, "declared", 0)
+    refreshed = tuple(getattr(result, "refreshed", ()) or ())
     if not declared:
         logger.warning("Mochi policy: no registered agent configs to apply it to")
-        return policy
-    if len(refreshed) < len(declared):
+        return
+    if len(refreshed) < declared:
         # A PARTIAL refresh is the dangerous one: the agent that got skipped is
         # the one left holding ambient reach.
         raise PolicyNotMaterialized(
-            f"refreshed {len(refreshed)} of {len(declared)} agent config(s)"
+            f"refreshed {len(refreshed)} of {declared} agent config(s)"
         )
     logger.info("Mochi MCP policy applied to %d agent config(s)", len(refreshed))
+
+
+async def apply_policy(ctx: Any, data_dir: Path, settings: dict[str, Any]) -> dict[str, Any]:
+    """Write the policy AND have the gateway re-materialize the app's agents.
+
+    The policy is written to disk first, unconditionally: it is what the gateway's
+    next write of the agents picks up, so persisting it is useful even when this
+    materialization fails. Raises :class:`PolicyNotMaterialized` as
+    :func:`refresh_agents` does. Not for the app's own enable hook, which defers
+    the refresh (``hooks.on_startup``).
+    """
+    policy, _changed = await write_policy_async(ctx, data_dir, settings)
+    await refresh_agents(ctx)
     return policy

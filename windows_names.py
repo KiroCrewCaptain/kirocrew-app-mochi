@@ -18,9 +18,9 @@ on Windows while naming two everywhere else.
 
 from __future__ import annotations
 
-from ._host import need
+from ._host import sdk
 
-WINDOWS_DEVICE_STEMS = need("constants", "WINDOWS_DEVICE_STEMS")
+WINDOWS_DEVICE_STEMS = sdk("WINDOWS_DEVICE_STEMS")
 
 
 #: Windows strips these from the end of a path segment, so a name ending in one

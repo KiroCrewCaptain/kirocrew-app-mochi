@@ -46,13 +46,7 @@ from .pinned_files_service import (
     pins_mutation,
     read_pins_for_update,
 )
-from ._host import need
-
-call_tool_with_logging = need("mcp_shared", "call_tool_with_logging")
-run_mcp_stdio_loop = need("mcp_shared", "run_mcp_stdio_loop")
-ValidationError = need("validation", "ValidationError")
-coerce_mcp_tool_args_json_schema = need("validation", "coerce_mcp_tool_args_json_schema")
-validate_mcp_tool_arguments = need("validation", "validate_mcp_tool_arguments")
+from ._host import APP_NAME, require_sdk
 
 logger = logging.getLogger(__name__)
 
@@ -89,19 +83,21 @@ _READABLE = {
 
 
 def _data_dir() -> Path:
-    """Mochi's app data dir — the same one the runtime uses.
+    """Mochi's app data dir — the same one the runtime uses (``ctx.data_dir``).
 
-    The import is deliberately function-local: this module is the stdio MCP
-    server, a separate short-lived process, and ``kiro_crew.apps.manager``
-    transitively imports the platform context, SEL, and app discovery — none
-    of which the other tools need. Importing it at module scope would tax
-    every server start with that graph; here only the first data-dir lookup
-    pays it.
+    This module is the stdio MCP server, a separate process with no app context,
+    so the directory is derived the way the gateway hands it to the hooks:
+    ``<data home>/apps/mochi/data``. An installed record is that tree, so its
+    server answers from its own ``data/`` beside this file. A tree that is no
+    installed record (a checkout under test) answers from the data home its
+    environment names, the gateway's ``KIROCREW_HOME`` or its default.
     """
-    from ._host import require
-    app_data_dir = require("apps.manager", "app_data_dir")
-
-    return app_data_dir("mochi")
+    root = Path(__file__).resolve().parent
+    if (root / "installed.json").is_file() and root.parent.name == "apps":
+        return root / "data"
+    home = os.environ.get("KIROCREW_HOME", "").strip()
+    base = Path(home).expanduser() if home else Path.home() / ".kiro" / "crew"
+    return base / "apps" / APP_NAME / "data"
 
 
 def _now_ms() -> int:
@@ -119,7 +115,7 @@ def _err(tool: str, exc: Exception) -> str:
     nothing to act on; the original returned ``"<tool> failed: <reason>"``.
     """
     logger.warning("[mochi-mcp] %s failed: %s", tool, exc)
-    # The "Error:" prefix is load-bearing, not cosmetic: `call_tool_with_logging`
+    # The "Error:" prefix is load-bearing, not cosmetic: the SDK's server
     # derives the SEL outcome from it, so without the prefix a failed call would
     # be audited as "completed". The original's "<tool> failed: <reason>" wording
     # is kept after it so the model still gets the same actionable text.
@@ -615,14 +611,17 @@ def _tool_pin_file(args: dict[str, Any]) -> str:
     # reading it — so the path has to clear the same gate every other file surface
     # uses (hooks.on_tool_call, validate_file_path, artifacts, knowledge indexing)
     # rather than a check of its own.
-    from ._host import require
-    is_unverifiable_path_refusal = require("security", "is_unverifiable_path_refusal")
-    sensitive_path_refusal = require("security", "sensitive_path_refusal")
+    #
+    # The gate is the backend SDK's ``is_sensitive_path``: a path whose canonical
+    # form could not be established in time is refused exactly as a match is, so
+    # the answer says either may be the reason.
+    is_sensitive_path = require_sdk("is_sensitive_path")
 
-    if reason := sensitive_path_refusal(path):
-        if is_unverifiable_path_refusal(reason):
-            return f"Error: pin_file failed: {reason}"
-        return "Error: pin_file failed: that path is not allowed"
+    if is_sensitive_path(path):
+        return (
+            "Error: pin_file failed: that path is not allowed (a protected location, or "
+            "one that could not be checked in time; retry shortly if it is an ordinary file)"
+        )
     pins_path = _data_dir() / _PINNED_FILE
     # Under the shared lock: the gateway's PinnedFilesService persists its WHOLE
     # in-memory list, so a disk-only write from this process was deleted by its
@@ -709,8 +708,7 @@ def _read_json(path: Path, default: Any) -> Any:
 
 def _write_json(path: Path, data: Any) -> None:
     """Atomic write with owner-only mode, matching the services' own persist."""
-    from ._host import require
-    atomic_write = require("atomic_write", "atomic_write")
+    atomic_write = require_sdk("atomic_write")
 
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write(path, json.dumps(data, indent=2) + "\n", mode=0o600)
@@ -728,35 +726,18 @@ _DISPATCH = {
 }
 
 
-def _validate_args(name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
-    """Check arguments against the declared inputSchema before dispatch.
+def _call_tool(name: str, args: dict[str, Any]) -> str:
+    """Run one tool call, whose arguments the server already checked.
 
-    The arguments arrive from outside this process, and the handlers persist them
-    (queue / watchlist files the poller then executes every cycle) — an
-    unvalidated malformed write would wedge every subsequent poll, not just this
-    call. Fail-closed: unknown keys and undeclared schemas reject (see
-    validate_mcp_tool_arguments), so every accepted argument is one the schema
-    names.
+    :func:`run_mcp_server` hands this to the backend SDK's ``serve_mcp_tools``,
+    which refuses a tool it does not list and checks every call's arguments
+    against the schema it lists before this runs: the arguments arrive from
+    outside this process and the handlers persist them (queue / watchlist files
+    the poller then executes every cycle), so an unvalidated malformed write would
+    wedge every subsequent poll, not just this call. A raised handler error is
+    returned as ``Error:`` text naming the tool, so it neither kills the server
+    nor reads as a success.
     """
-    args = raw_args or {}
-    schema = _INPUT_SCHEMAS.get(name)
-    try:
-        # Repair an int an upstream deferred-schema runtime re-typed from a
-        # numeric-looking string ("42" -> 42) back to its string form on a
-        # string-typed property, BEFORE validation — this entry point is where
-        # that re-typing lands (see coerce_mcp_tool_args_json_schema).
-        args = coerce_mcp_tool_args_json_schema(args, schema)
-        validate_mcp_tool_arguments(args, schema)
-    except ValidationError as exc:
-        # Re-raise naming the tool. The shared helper renders a ValidationError as
-        # `Error: <message>`, and a bare `arguments.which: not in enum` does not say
-        # WHICH call produced it — the model gets one line of text and nothing else
-        # to correlate. Keeps the original's "<tool> failed: <reason>" wording.
-        raise ValidationError(f"{name} failed", str(exc)) from exc
-    return args
-
-
-def _call_tool_inner(name: str, args: dict[str, Any]) -> str:
     fn = _DISPATCH.get(name)
     if fn is None:
         return f"Error: Unknown tool: {name}"
@@ -766,36 +747,22 @@ def _call_tool_inner(name: str, args: dict[str, Any]) -> str:
         return _err(name, exc)
 
 
-def _call_tool(name: str, args: dict[str, Any]) -> str:
-    """Dispatch one tool call, audited.
-
-    Routed through the shared helper rather than calling the handler directly, so
-    every outcome lands in the SEL audit log. This server's tools are
-    auto-approved for the app's own agent, which means the PreToolUse gate — the
-    other place a tool call is recorded — never sees them: without this, a
-    successful mutation (a queue write, a watch item added, a pet action) left no
-    trace at all, and only the crash path was visible in the gateway log.
-    """
-    return call_tool_with_logging(
-        name,
-        args,
-        _validate_args,
-        _call_tool_inner,
-        session_key=f"mcp_{SERVER_NAME}",
-        downstream_service=f"kirocrew-{SERVER_NAME}",
-    )
-
-
-#: name -> declared inputSchema, built once from the same list `tools/list`
-#: advertises so the schema enforced is byte-identical to the schema published.
-_INPUT_SCHEMAS: dict[str, Any] = {t["name"]: t.get("inputSchema") for t in _list_tools()}
-
-
 def run_mcp_server() -> None:
-    """Run the stdio MCP server. Entry point for ``backend/mcp_launch.py``."""
+    """Run the stdio MCP server. Entry point for ``backend/mcp_launch.py``.
+
+    The backend SDK's ``serve_mcp_tools`` (App Kit level 28) is the server: the
+    gateway's own stdio loop, each call's arguments coerced and checked against the
+    schema :func:`_list_tools` publishes (fail-closed: an unknown key or an
+    undeclared schema rejects), and one Security Event Log row per call, refused or
+    run, attributed to ``app:mochi``. This server's tools are auto-approved for the
+    app's own agent, so the PreToolUse gate, the other place a tool call is
+    recorded, never sees them: without that row a successful mutation (a queue
+    write, a watch item added, a pet action) would leave no trace at all.
+    """
     # Keep logging off stdout — stdout is the JSON-RPC channel.
     logging.basicConfig(level=os.environ.get("KIROCREW_LOG_LEVEL", "WARNING"), stream=None)
-    run_mcp_stdio_loop(SERVER_NAME, SERVER_VERSION, _list_tools, _call_tool)
+    serve_mcp_tools = require_sdk("serve_mcp_tools")
+    serve_mcp_tools(SERVER_NAME, SERVER_VERSION, _list_tools(), _call_tool, app_name=APP_NAME)
 
 
 if __name__ == "__main__":  # pragma: no cover — process entry point

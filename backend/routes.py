@@ -79,23 +79,17 @@ from ..settings import (
 from ..stats_service import STATS_FILE_NAME
 from ..watchlist_file import watchlist_mutation
 from ..watchlist_service import _ARCHIVE_FILE, _WATCHLIST_FILE
+from .. import _host
 from .._host import (
     Route,
     capability_issues,
-    need,
-    need_module,
+    lifecycle_enabled,
     report_health,
     require_owner,
+    sdk,
 )
 
-mcp_discovery = need_module("mcp_discovery")
-is_app_enabled = need("apps.manager", "is_app_enabled")
-atomic_write = need("atomic_write", "atomic_write")
-safe_read_file = need("hooks", "safe_read_file")
-list_servers = need("mcp_discovery", "list_servers")
-probe_server = need("mcp_discovery", "probe_server")
-mcp_server_alias = need("mcp_utils", "mcp_server_alias")
-loads_user_json = need("user_json", "loads_user_json")
+atomic_write = sdk("atomic_write")
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +121,16 @@ def _rt() -> Any:
     rt = _runtime()
     assert rt is not None
     return rt
+
+
+def is_app_enabled(name: str) -> bool:
+    """Whether *name*, this app, is on, read through the request's ``ctx.lifecycle``.
+
+    The registry serves no route while the app is off, so this is the built-in's
+    own check kept as a second one. A context without the switch reads as off.
+    Blocking: the read touches disk.
+    """
+    return name == APP_NAME and lifecycle_enabled(_request_ctx.get())
 
 
 def _require_enabled(handler: Handler) -> Handler:
@@ -640,43 +644,60 @@ async def _handle_settings_update(request: web.Request) -> web.Response:
         updated = await asyncio.to_thread(save_settings, _rt().data_dir, body)
     except ValueError as exc:
         return web.json_response({"error": str(exc), "code": "invalid_settings_update"}, status=400)
-    if any(key in body for key in _LIVE_KEYS):
-        # Off the loop: _appearance_changed re-renders the prompt and
-        # re-materializes every agent config (scans + atomic writes). On the
-        # event loop that stalls chat streaming and the heartbeat for the whole
-        # scan — same reason the pin/stats ticks and pack writes are offloaded.
-        await asyncio.to_thread(_appearance_changed, updated)
+    appearance = any(key in body for key in _LIVE_KEYS)
     policy_applied = True
-    if "extraMcpServers" in body:
+    if appearance:
+        # Off the loop: _appearance_changed re-renders the prompt file (scans +
+        # atomic writes). On the event loop that stalls chat streaming and the
+        # heartbeat for the whole scan — same reason the pin/stats ticks and pack
+        # writes are offloaded.
+        await asyncio.to_thread(_appearance_changed, updated)
+    if appearance or "extraMcpServers" in body:
         # The grant list IS the agent's tool boundary, so it has to reach the
         # materialized agent config -- storing it in settings alone would leave
-        # the Settings -> MCP toggles as inert decoration.
-
-        try:
-            # Same blocking re-materialization as above; keep it off the loop.
-            await asyncio.to_thread(apply_policy, _rt().data_dir, updated)
-        except PolicyNotMaterialized:
-            # The SAVE stands (it is the user's data), but the boundary did not
-            # move. ERROR, not warning: for a REVOKE this is fail-open — settings
-            # now say "not granted" while the agent config still grants it, until
-            # the gateway's next startup reconcile. Reported to the caller too, so
-            # the API does not answer "saved" for a change that is not in force.
-            logger.exception("Mochi: MCP grant list saved but NOT applied to the agent")
-            policy_applied = False
-        except Exception as exc:  # noqa: BLE001 - never fail the user's save
-            logger.warning("Mochi: MCP policy update failed: %s", exc)
-            policy_applied = False
+        # the Settings -> MCP toggles as inert decoration. A new persona needs the
+        # same rewrite: the agent reads the rendered prompt file, and only a
+        # rewrite of its config makes the new file take effect.
+        applied = await _rewrite_agents(updated)
+        if "extraMcpServers" in body:
+            # Reported to the caller, so the API does not answer "saved" for a
+            # grant change that is not in force.
+            policy_applied = applied
+    if appearance:
+        _rt()._broadcast("mochi:color-map-changed", updated)
     return web.json_response({**updated, "policyApplied": policy_applied})
 
 
-def _appearance_changed(settings: dict[str, Any]) -> None:
-    """Re-apply the persona and tell open windows the look changed.
+async def _rewrite_agents(settings: dict[str, Any]) -> bool:
+    """Write the MCP reach policy and have the gateway rewrite the agents.
 
-    Two halves, both from the original: it broadcast ``color-map-changed`` so
-    live windows re-rendered, AND it re-installed the agent prompt with the new
-    appearance description — so a recolour also changed how the pet described
-    itself. Re-applying the appearance/name to the SoulLoader is that second half
-    here; the persona is otherwise only chosen once at runtime construction.
+    ``False`` when the rewrite did not land. The save that asked for it stands
+    (it is the user's data), but the boundary did not move. ERROR, not warning:
+    for a REVOKE this is fail-open — settings now say "not granted" while the
+    agent config still grants it, until the gateway's next write of the agents.
+    """
+    try:
+        await apply_policy(_request_ctx.get(), _rt().data_dir, settings)
+    except PolicyNotMaterialized:
+        logger.exception("Mochi: settings saved but the MCP policy did NOT reach the agents")
+        return False
+    except Exception as exc:  # noqa: BLE001 - never fail the user's save
+        logger.warning("Mochi: MCP policy update failed: %s", exc)
+        return False
+    hooks.note_policy_in_force()
+    return True
+
+
+def _appearance_changed(settings: dict[str, Any]) -> None:
+    """Re-apply the persona and re-render the agent's prompt file.
+
+    From the original, which re-installed the agent prompt with the new
+    appearance description on every look change — so a recolour also changed how
+    the pet described itself. Re-applying the appearance/name to the SoulLoader
+    is that half here; the persona is otherwise only chosen once at runtime
+    construction. The caller then has the agents rewritten (the agent reads the
+    rendered file) and tells open windows the look changed
+    (``color-map-changed``), the original's other half.
     """
     rt = _rt()
     try:
@@ -691,20 +712,11 @@ def _appearance_changed(settings: dict[str, Any]) -> None:
         logger.warning("mochi: could not re-apply persona after settings change")
     # The persona now lives in the SoulLoader, but the AGENT reads a rendered file.
     # Without this the rename only changed the UI: the agent kept answering to its
-    # old name because its prompt file still said so. apply_policy re-materializes
-    # the agent configs, which is what makes the new file take effect.
+    # old name because its prompt file still said so.
     try:
-
         rt._write_agent_prompt()
-        apply_policy(rt.data_dir, load_settings(rt.data_dir))
-    except PolicyNotMaterialized:
-        # Separated from the cosmetic failure below: this one means the agent's
-        # MCP boundary did not move either, which is not "the pet answers to its
-        # old name" — it belongs at ERROR next to the other policy failures.
-        logger.exception("Mochi: agent prompt rewritten but the MCP policy did NOT apply")
     except Exception:  # pragma: no cover - never fail the user's save
         logger.warning("mochi: could not re-install the agent prompt")
-    rt._broadcast("mochi:color-map-changed", settings)
 
 
 # ── Appearance packs (the Avatars surface) ─────────────────────────────────
@@ -734,95 +746,21 @@ async def _handle_pack_detail(request: web.Request) -> web.Response:
     return web.json_response(detail)
 
 
-#: Names currently being probed, so click-spam on "discover tools" cannot spawn
-#: one server process per click. Core guards its whole-inventory probe the same
-#: way (`handlers/mcp_probe.py::_mcp_probe_in_progress`); this is the per-name form,
-#: because here the name comes from the request rather than from the config.
-_mcp_probe_inflight: set[str] = set()
-
-
-def _mcp_scope_specs_strict() -> list[dict[str, Any]]:
-    """Every MCP scope's ``mcpServers`` map, or raise if ANY scope is unusable.
-
-    Deliberately NOT ``mcp_discovery._load_mcp_json_by_source``: that helper
-    logs and ``continue``s past a file it cannot read or parse, so a scope
-    holding ``disabled: true`` simply vanishes from its result. A consent check
-    built on it fails OPEN — the flag is missing, the row looks enabled, and the
-    server the user switched off gets spawned. Here a per-source failure is
-    propagated so the caller can refuse.
-
-    Paths are composed exactly as discovery composes them (core sources plus any
-    platform-seam scopes) so the two cannot drift into scanning different files.
-    Reads go through ``safe_read_file``, which re-validates the RESOLVED target
-    and refuses a symlink into a credential path.
-    """
-    paths = list(mcp_discovery._mcp_json_paths())
-    paths += [p for p, _ in mcp_discovery._extra_scope_sources()]
-    out: list[dict[str, Any]] = []
-    for p in paths:
-        if not p.is_file():
-            continue
-        # Let OSError / JSONDecodeError propagate: unreadable is NOT "empty".
-        data = loads_user_json(safe_read_file(str(p)))
-        # A malformed SHAPE is unreadable too. Skipping it silently here would
-        # reintroduce the very fail-open this function exists to close:
-        # ``{"mcpServers": []}`` parses fine, carries no server map, and would
-        # drop a scope that may hold the ``disabled: true`` — so the caller
-        # would see no disable and spawn the server. Only an ABSENT
-        # ``mcpServers`` is legitimately empty (a config with no servers).
-        if not isinstance(data, dict):
-            raise ValueError(f"{p}: top level is {type(data).__name__}, not an object")
-        servers = data.get("mcpServers")
-        if servers is None:
-            continue
-        if not isinstance(servers, dict):
-            raise ValueError(f"{p}: mcpServers is {type(servers).__name__}, not an object")
-        out.append(servers)
-    return out
-
-
-def _mcp_effectively_disabled(name: str, server: Any) -> bool:
-    """True when ``name`` is disabled in ANY MCP scope (or on the merged row).
-
-    Consent lives per scope, so the single flag on the merged row is not the
-    answer: ``list_servers`` only sets ``disabled`` from an entry in the Kiro
-    Crew scope, while ``/api/mcp/toggle`` writes ``disabled: true`` into the
-    KIRO-GLOBAL ``mcp.json``. Reading only the row therefore MISSES a server the
-    user switched off in the dashboard whenever a retained agent entry
-    introduced the row first — and probing it would spawn the process consent
-    exists to gate. ``api_mcp_servers`` reports the same OR as its ``enabled``
-    field.
-
-    Scope keys are matched through ``mcp_server_alias`` because ``list_servers``
-    CANONICALIZES row names (step 3b): a server configured as
-    ``npm:@playwright/mcp`` is reported as ``playwright-mcp``, so a raw-keyed
-    ``disabled: true`` would never be found by an exact lookup — and the
-    canonical row can be retained from the agent config, which is the bypass.
-
-    Blocking file I/O — call from a thread.
-
-    Fails CLOSED, per source: a scope that cannot be read or parsed means the
-    consent state is UNKNOWN, not absent, so the probe is refused. A refused
-    discover is visible and recoverable; spawning a server the user turned off
-    is neither.
-    """
-    if getattr(server, "disabled", False):
-        return True
-    try:
-        scopes = _mcp_scope_specs_strict()
-    except Exception:
-        logger.warning(
-            "MCP scope read failed while checking %r; refusing the probe", name
-        )
-        return True
-    target = mcp_server_alias(name)
-    for specs in scopes:
-        for key, spec in specs.items():
-            if not isinstance(spec, dict) or not spec.get("disabled"):
-                continue
-            if key == name or mcp_server_alias(key) == target:
-                return True
-    return False
+#: ``ctx.mcp_inventory.probe`` refusals, as the status and the ``code`` the Settings
+#: panel maps to its translated messages. A scope the gateway cannot read leaves the
+#: operator's consent unknown, which the panel reports as the disabled server it may
+#: be, as the built-in's own check did.
+_PROBE_REFUSALS: dict[str, tuple[int, str]] = {
+    "invalid_name": (400, "invalid_name"),
+    "server_not_found": (404, "server_not_found"),
+    "server_disabled": (409, "server_disabled"),
+    "consent_unknown": (409, "server_disabled"),
+    "probe_in_progress": (409, "probe_in_progress"),
+    "server_changed": (409, "server_changed"),
+    "inventory_unreadable": (503, "inventory_unreadable"),
+    "not_declared": (403, "mcp_inventory_refused"),
+    "not_enabled": (403, "mcp_inventory_refused"),
+}
 
 
 async def _handle_mcp_tools_probe(request: web.Request) -> web.Response:
@@ -843,10 +781,15 @@ async def _handle_mcp_tools_probe(request: web.Request) -> web.Response:
     also matches core's own split, where probing is a POST and only the cached
     read is a GET.
 
-    Probing lives here rather than in a new core route because the inventory is
-    already reachable from the app: ``mcp_discovery`` is public API, and
-    ``probe_server`` writes through to the same cache ``GET /api/mcp`` reads, so
-    a discover here also freshens the core view.
+    The probe is the gateway's own ``ctx.mcp_inventory.probe`` (App Kit level 25,
+    declared as ``permissions.mcpInventory`` and shown at install). It starts the
+    server only under the consent the operator already gave it: the server must
+    be in the inventory and switched on in EVERY MCP scope, a scope that cannot be
+    read refuses, and one probe of a name runs at a time. Its answer is server and
+    tool names and a status, never the server's command, environment or error
+    text, so nothing a launch carries (a token in a URL an MCP server echoed back,
+    for instance) reaches the dashboard. A probe also freshens the cache
+    ``GET /api/mcp`` reads.
     """
     denied = await _owner_denied(request, "mochi.mcp_tools_probe")
     if denied is not None:
@@ -856,63 +799,26 @@ async def _handle_mcp_tools_probe(request: web.Request) -> web.Response:
         return web.json_response(
             {"error": "server name is required", "code": "invalid_name"}, status=400
         )
-
-    # Config read touches the filesystem across every MCP scope — off the loop.
-    servers = await asyncio.to_thread(list_servers)
-    server = next((s for s in servers if s.name == name), None)
-    if server is None:
+    inventory = _host.mcp_inventory(_request_ctx.get())
+    if inventory is None:
         return web.json_response(
-            {"error": "unknown MCP server", "code": "server_not_found"}, status=404
+            {
+                "error": "this Kiro Crew does not let Mochi list MCP tools",
+                "code": "mcp_inventory_refused",
+            },
+            status=403,
         )
+    probed = await inventory.probe(name)
+    refused = getattr(probed, "refused", "")
+    if refused:
+        status, code = _PROBE_REFUSALS.get(refused, (409, "probe_refused"))
+        return web.json_response({"error": f"probe refused: {refused}", "code": code}, status=status)
 
-    # A consent-disabled row must NEVER be probed: probing SPAWNS the server, and
-    # the user has not agreed to run it. ``probe_all`` filters these out before
-    # it ever calls ``probe_server`` (see mcp_discovery.probe_all's docstring),
-    # and ``probe_server`` itself does NOT enforce it — so this per-server entry
-    # point has to repeat the check or it becomes a way around the consent gate.
-    #
-    # ``McpServerInfo.disabled`` alone is NOT that check. list_servers() only
-    # sets it for an entry in the Kiro Crew scope, but /api/mcp/toggle writes
-    # ``disabled: true`` into the KIRO-GLOBAL mcp.json — so a server the user
-    # switched off in the UI still arrives with ``disabled = False`` whenever a
-    # retained agent entry introduced the row first. The effective state is the
-    # OR across every scope, which is what api_mcp_servers reports as
-    # ``enabled``.
-    if await asyncio.to_thread(_mcp_effectively_disabled, name, server):
-        return web.json_response(
-            {"error": "MCP server is disabled", "code": "server_disabled"}, status=409
-        )
-
-    if name in _mcp_probe_inflight:
-        return web.json_response(
-            {"error": "probe already running", "code": "probe_in_progress"}, status=409
-        )
-    _mcp_probe_inflight.add(name)
-    try:
-        probed = await probe_server(server)
-    finally:
-        _mcp_probe_inflight.discard(name)
-
-    # ``McpServerInfo.tools`` is a list of NAMES; the panel's row renderer takes
-    # objects so a description can be added later without a shape change.
-    #
-    # ``probed.error`` is deliberately NOT returned. It is the server's own
-    # stderr/exception text, so it can carry a credential (a token in a URL an
-    # MCP server echoed back, for instance) and this response reaches the
-    # dashboard. Redacting it would still ship best-effort-scrubbed remote text
-    # for no benefit: the panel renders a translated message keyed off ``code`` /
-    # ``status`` and never the prose, and ``probe_server`` already logs the real
-    # reason gateway-side for operators.
-    # ``tools`` is filtered to non-empty STRINGS. Both extraction paths in
-    # ``mcp_discovery`` keep whatever a server put under ``name`` — the
-    # comprehension guards the element with ``isinstance(t, dict)`` and then
-    # binds ``name := t.get("name", "")`` on truthiness alone — so a server
-    # answering ``{"name": {"x": 1}}`` or ``{"name": ["a"]}`` lands a dict/list
-    # in the list. Serialized as-is it reaches the panel, which renders each
-    # name as a React child, and a non-primitive child throws and blanks the
-    # settings tree. A hostile or merely broken MCP server must not be able to
-    # do that, so the untrusted shape is narrowed at this boundary rather than
-    # trusted from upstream.
+    # The panel's row renderer takes objects so a description can be added later
+    # without a shape change. The seam already narrows tools to non-empty strings,
+    # so a hostile or merely broken MCP server cannot land a dict or list in a
+    # React child and blank the settings tree; the filter is kept at this
+    # boundary all the same.
     return web.json_response(
         {
             "name": probed.name,
@@ -1015,6 +921,8 @@ async def _handle_pack_delete(request: web.Request) -> web.Response:
         updated = await asyncio.to_thread(save_settings, _rt().data_dir, {"activeAppearance": ""})
         # Off the loop — see the settings-save handler for why.
         await asyncio.to_thread(_appearance_changed, updated)
+        await _rewrite_agents(updated)
+        _rt()._broadcast("mochi:color-map-changed", updated)
     if removed:
         _rt()._broadcast("mochi:gallery-packs-changed", {"packId": pack_id, "deleted": True})
     return web.json_response({"ok": removed})
@@ -1074,6 +982,7 @@ def register_routes(ctx: Any) -> list[Route]:
     is enabled; each handler keeps the built-in's own enabled check and its 503
     while the lifecycle hook has not built the runtime.
     """
+    _host.bind(ctx)
     report_health(ctx, capability_issues(ctx))
     return [
         Route("GET", "/watchlist", _route(_require_enabled(_handle_watchlist_get))),

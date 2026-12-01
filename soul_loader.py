@@ -17,9 +17,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from ._host import need
+from . import _host
+from ._host import sdk
 
-atomic_write = need("atomic_write", "atomic_write")
+atomic_write = sdk("atomic_write")
 
 
 logger = logging.getLogger(__name__)
@@ -196,12 +197,10 @@ def skill_path(name: str) -> Path:
     location is only known at runtime — a packaged .md cannot name it, and
     session context does not inject the skill catalogue for custom agents. This
     is the path the agent reads with its own file tool; there is no skill-loading
-    tool to call.
+    tool to call. The folder is the one the gateway registered this app's skills
+    in (``ctx.skills_dir``, App Kit level 22).
     """
-    from ._host import require
-    app_skills_dir = require("apps.bridges", "app_skills_dir")
-
-    return app_skills_dir(_APP_NAME) / name / "SKILL.md"
+    return _host.skills_dir() / name / "SKILL.md"
 
 
 def render_skill_catalogue() -> str:

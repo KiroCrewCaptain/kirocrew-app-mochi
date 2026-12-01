@@ -5,9 +5,12 @@ changed return shape silently breaks the autonomous behavior (the agent calls a
 tool that does not exist and gets "Unknown tool" back as prose). These tests
 pin the surface and the file round-trips.
 
-The transport itself (JSON-RPC framing, cancellation, worker dispatch) is
-``mcp_shared.run_mcp_stdio_loop`` and is covered by its own tests — here we test
-the tool layer directly.
+The server is the backend SDK's ``serve_mcp_tools``: the gateway's stdio loop,
+the argument checks against the schemas this server lists, and one audit row per
+call. The transport itself (JSON-RPC framing, cancellation, worker dispatch) is
+covered by the gateway's own tests. Here every call goes through the call path
+``serve_mcp_tools`` hands that loop, captured in-process (:func:`_served`), so the
+checks and the audit are the SDK's own and only the stdio framing is skipped.
 """
 
 from __future__ import annotations
@@ -29,8 +32,32 @@ def data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
+def _served() -> Any:
+    """The ``call(tool, arguments)`` the SDK's server hands the gateway's stdio loop.
+
+    ``serve_mcp_tools`` looks the loop up on ``kiro_crew.mcp_shared`` when it
+    starts, so a stand-in loop that records its call path and returns is what
+    :func:`mcp_server.run_mcp_server` drives here; nothing reads stdin.
+    """
+    import kiro_crew.mcp_shared as shared
+
+    captured: dict[str, Any] = {}
+    real = shared.run_mcp_stdio_loop
+
+    def _loop(name: str, version: str, list_tools: Any, call: Any, **_kw: Any) -> None:
+        captured.update(name=name, list_tools=list_tools, call=call)
+
+    shared.run_mcp_stdio_loop = _loop
+    try:
+        ms.run_mcp_server()
+    finally:
+        shared.run_mcp_stdio_loop = real
+    assert captured["name"] == ms.SERVER_NAME
+    return captured["call"]
+
+
 def _call(name: str, args: dict[str, Any] | None = None) -> str:
-    return ms._call_tool(name, args or {})
+    return _served()(name, args or {})
 
 
 class TestAuditing:
@@ -49,23 +76,27 @@ class TestAuditing:
             def log_tool_invocation(self, **kw):
                 captured.append(kw)
 
-        monkeypatch.setattr("kiro_crew.mcp_shared.sel", lambda: _Sel())
+        # The audit helper the SDK's server routes every call through writes with
+        # its own module's ``sel``.
+        monkeypatch.setattr("kiro_crew.mcp_shared_calls.sel", lambda: _Sel())
         return captured
 
     def test_successful_call_is_logged_as_completed(self, monkeypatch, tmp_path):
         events = self._events(monkeypatch)
         monkeypatch.setattr(ms, "_data_dir", lambda: tmp_path)
-        out = ms._call_tool("get_plan", {})
+        out = _call("get_plan", {})
         assert not out.startswith("Error:"), out
         assert len(events) == 1
         assert events[0]["outcome"] == "completed"
         assert events[0]["tool_name"] == "get_plan"
         assert events[0]["source"] == "mcp"
+        # Attributed to the app by its own name, not to a gateway server.
+        assert events[0]["session_key"] == "app:mochi"
 
     def test_rejected_arguments_are_logged_as_failed(self, monkeypatch, tmp_path):
         events = self._events(monkeypatch)
         monkeypatch.setattr(ms, "_data_dir", lambda: tmp_path)
-        out = ms._call_tool("perform_pet_action", {"action": "not_a_real_action"})
+        out = _call("perform_pet_action", {"action": "not_a_real_action"})
         assert out.startswith("Error:")
         assert len(events) == 1
         assert events[0]["outcome"] == "failed"
@@ -81,7 +112,7 @@ class TestAuditing:
         monkeypatch.setitem(
             ms._DISPATCH, "get_plan", lambda _a: (_ for _ in ()).throw(RuntimeError("boom"))
         )
-        out = ms._call_tool("get_plan", {})
+        out = _call("get_plan", {})
         assert out.startswith("Error:") and "get_plan failed" in out
         assert events[0]["outcome"] == "failed"
     """The skills name these tools; the list is a contract, not an inventory."""
@@ -110,7 +141,20 @@ class TestAuditing:
             assert tool["inputSchema"]["type"] == "object"
 
     def test_unknown_tool_is_reported_not_raised(self) -> None:
-        assert "Unknown tool" in _call("no_such_tool")
+        out = _call("no_such_tool")
+        assert out.startswith("Error:") and "not a tool this server lists" in out
+
+    def test_the_server_lists_exactly_the_tools_it_dispatches(self, monkeypatch) -> None:
+        import kiro_crew.mcp_shared as shared
+
+        listed: dict[str, Any] = {}
+
+        def _loop(name: str, version: str, list_tools: Any, call: Any, **_kw: Any) -> None:
+            listed["tools"] = list_tools()
+
+        monkeypatch.setattr(shared, "run_mcp_stdio_loop", _loop)
+        ms.run_mcp_server()
+        assert [t["name"] for t in listed["tools"]] == [t["name"] for t in ms._list_tools()]
 
 
 class TestPlan:
@@ -428,7 +472,8 @@ class TestArgumentValidation:
     def test_schema_map_covers_every_dispatched_tool(self) -> None:
         """A tool added to _DISPATCH without a schema would silently accept only
         {} (fail-closed) — surface the mismatch here instead of in production."""
-        assert set(ms._DISPATCH) == set(ms._INPUT_SCHEMAS)
+        listed = {t["name"] for t in ms._list_tools() if t.get("inputSchema")}
+        assert set(ms._DISPATCH) == listed
 
 
 class TestQueueMutationLock:

@@ -31,12 +31,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, TypedDict
 
-from ._host import need
+from ._host import restrict_file_to_owner_soft, sdk
+from .redact import redact
 
-replace_with_retry = need("atomic_write", "replace_with_retry")
-OWNER_ONLY_FILE_MODE = need("owner_only_files", "OWNER_ONLY_FILE_MODE")
-restrict_file_to_owner_soft = need("owner_only_files", "restrict_file_to_owner_soft")
-file_lock = need("platform_compat", "file_lock")
+replace_with_retry = sdk("replace_with_retry")
+file_lock = sdk("file_lock")
+
+#: Owner read/write only, the mode of every Mochi state file.
+OWNER_ONLY_FILE_MODE = 0o600
 
 
 logger = logging.getLogger(__name__)
@@ -167,9 +169,6 @@ def log_activity(data_dir: str | Path, kind: str, content: str) -> None:
     Redacting at the chokepoint (not at the ~8 call sites) is deliberate: a new
     caller cannot forget it.
     """
-    from ._host import require
-    redact = require("security", "redact")
-
     content = redact(content)
     base = Path(data_dir)
     path = base / LOG_FILE
