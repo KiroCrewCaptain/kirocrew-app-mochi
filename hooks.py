@@ -53,7 +53,7 @@ from .queue_file import QUEUE_FILE as _QUEUE_FILE
 from .queue_file import _epoch_ms
 from .queue_poller import POLL_INTERVAL_MS, SPAWN_TIMEOUT_MS, QueuePoller
 from .redact import redact_tree
-from .settings import load_settings
+from .settings import MODE_ACTIVE, MODE_NORMAL, MODE_QUIET, load_settings
 from .soul_loader import SoulLoader, load_skill_line, write_agent_prompts
 from .stats_service import StatsService
 from .watchlist_service import GUARD_INTERVAL_MS, REMINDER_INTERVAL_MS, WatchlistService
@@ -81,6 +81,23 @@ SpawnFn = Callable[[str, str], Awaitable[str]]
 # collide silently -- kiro-cli warns and picks one. Keep these prefixed with the
 # app id so a public install can never squat a generic name.
 BG_AGENT_NAME = "mochi-bg"
+
+#: What each Behavior mode tells the planner, in the same words as the page's own
+#: ``planningInstructionForMode`` (ui/src/shared/config.ts).
+_MODE_INSTRUCTIONS = {
+    MODE_ACTIVE: (
+        "Owner likes an active pet. Move frequently, share observations, give tips and "
+        "encouragement. Be chatty and playful."
+    ),
+    MODE_NORMAL: (
+        "Balance activity and quiet. Move occasionally, notify for meaningful events only. "
+        "Be helpful but not noisy."
+    ),
+    MODE_QUIET: (
+        "Owner prefers minimal interruption. Move rarely, only notify for important events "
+        "(meetings, battery). Stay calm and unobtrusive."
+    ),
+}
 
 # Late-bound spawn seam (see module docstring).
 _spawn_fn: SpawnFn | None = None
@@ -967,7 +984,16 @@ class MochiRuntime:
         return now_ms - self._last_shell_beat_ms <= _SHELL_FRESH_MS
 
     def plan_prompt(self) -> str:
-        return load_skill_line("mochi-plan") + "\nFollow its instructions."
+        # The skill's "Activity Mode" step expects the mode in the prompt it is
+        # spawned with. Read per call, like the other settings the spawns use, so a
+        # change in Settings reaches the next plan without a restart. load_settings
+        # never raises and always returns one of MODES (default quiet).
+        mode = load_settings(self.data_dir)["mode"]
+        return (
+            load_skill_line("mochi-plan")
+            + "\nFollow its instructions."
+            + f"\nActivity mode: {_MODE_INSTRUCTIONS[mode]}"
+        )
 
     def replan_prompt(self) -> str:
         # mochi-replan, NOT mochi-plan: the queue is flagged for a partial
