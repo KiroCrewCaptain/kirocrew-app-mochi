@@ -407,6 +407,7 @@ def apply_watchlist_update(
     - status → terminal auto-sets completedAt/completionReason (unless already
       set — falsy check, so an empty string counts as unset)
     - terminal → watching re-watches: NEW id, previousId link, counters reset
+      (a patch carrying a historyEntry, a check result, leaves a terminal status as is)
     - checkIntervalMins clamped (floor 3, no ceiling); without historyEntry it
       also becomes baseIntervalMins
 
@@ -516,7 +517,14 @@ def apply_watchlist_update(
 
             # Status transition
             new_status = patch.get("status")
-            if "status" in patch and new_status != item.get("status"):
+            # A check result (it carries a historyEntry) never changes a terminal item's
+            # status: the check may have started before the person cancelled the item, and
+            # its `status: "watching"` would read as a re-watch and bring the item back.
+            if (
+                "status" in patch
+                and new_status != item.get("status")
+                and not (was_terminal and "historyEntry" in patch)
+            ):
                 new_is_terminal = new_status in TERMINAL_STATUSES
 
                 if was_terminal and new_status == "watching":
