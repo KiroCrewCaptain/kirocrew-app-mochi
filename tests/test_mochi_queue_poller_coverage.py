@@ -292,7 +292,8 @@ async def test_a_disk_error_recording_a_timeout_is_logged_not_raised(rig, caplog
     with mock.patch.object(qf, "write_queue_atomic", side_effect=OSError("disk full")):
         await rig.poll()
     assert "spawn timeout handler error for fs1" in caplog.text
-    assert "failed to write queue" in caplog.text
+    # The poll itself changed nothing, so it makes no write-back of its own.
+    assert "failed to write queue" not in caplog.text
     assert "failed" not in rig.task("fs1")
 
 

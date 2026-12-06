@@ -652,7 +652,18 @@ class QueuePoller:
         # The lock closes the remaining hole: an MCP append landing between
         # the fresh read below and the atomic replace at the end would be
         # dropped by that replace (see queue_file.queue_mutation).
-        await asyncio.to_thread(self._locked_merge_write, queue)
+        # Skipped when this poll stamped nothing done, no done marker waits for a
+        # retry and no done task has aged out: then the merge has nothing of this
+        # poll's to save, and this runs every second while Mochi is open. So a
+        # step that stamps a task in `queue` must set queue_modified; step 7
+        # stamps nothing, and a spawn timeout writes its own record.
+        if (
+            queue_modified
+            or self._unwritten_done
+            or len(qf.cleanup_done_tasks(queue, now_ms=self._clock())["tasks"])
+            != len(queue["tasks"])
+        ):
+            await asyncio.to_thread(self._locked_merge_write, queue)
 
     def _locked_write(self, queue: Any) -> None:
         """Atomic write under the cross-process queue lock. Blocking — call via
