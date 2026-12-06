@@ -407,7 +407,8 @@ def apply_watchlist_update(
     - status → terminal auto-sets completedAt/completionReason (unless already
       set — falsy check, so an empty string counts as unset)
     - terminal → watching re-watches: NEW id, previousId link, counters reset
-    - checkIntervalMins clamped (floor 3, no ceiling)
+    - checkIntervalMins clamped (floor 3, no ceiling); without historyEntry it
+      also becomes baseIntervalMins
 
     Raises ``ValueError`` if any operation has the wrong shape — see
     ``_reject_malformed_ops``. Validation happens BEFORE anything is applied, so
@@ -495,6 +496,12 @@ def apply_watchlist_update(
                     item[field] = patch[field]
             if "checkIntervalMins" in patch:
                 item["checkIntervalMins"] = _clamp_interval(patch["checkIntervalMins"])
+                # A check result backs the interval off; any other patch (the watch panel,
+                # a chat request) states the cadence the person wants, which the skill's
+                # back-off and reset return to. The historyEntry key marks a check
+                # result even when its value is empty.
+                if "historyEntry" not in patch:
+                    item["baseIntervalMins"] = item["checkIntervalMins"]
 
             # Rescheduling. A reminder's / meeting's whole contract is "fire at
             # triggerAt", so a calendar move that cannot be written back leaves
