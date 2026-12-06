@@ -63,6 +63,7 @@ logger = logging.getLogger(__name__)
 #: How often the completion watcher probes a running background agent.
 _SPAWN_PROBE_INTERVAL_SECS = 2.0
 
+_WATCHLIST_SETTLE_NS = 2_000_000_000  # an mtime this recent may still see a same-size write
 _PRESENCE_FRESH_MS = 90_000  # 3 missed 30s heartbeats = pet gone
 _SHELL_FRESH_MS = 120_000  # 4 missed 30s heartbeats = shell closed
 
@@ -241,6 +242,8 @@ class MochiRuntime:
         # WatchlistService's on_write_complete — without an mtime watch the
         # panel only learns about agent-created items on its slow poll.
         self._watchlist_mtime_ns = self._stat_mtime_ns(self._watchlist_path)
+        # (mtime_ns, size) and the list parsed from that file; see _read_watchlist_polled.
+        self._polled_watchlist: tuple[tuple[int, int], Any] | None = None
         self.stats = StatsService(data_dir, log_activity=self._log_activity)
         # Recent accepted chat pushes, for notify_user's re-notify guard:
         # (content, accepted_at_ms), newest last. Capped at the original's
@@ -1009,9 +1012,33 @@ class MochiRuntime:
 
         return resolve_activity_budget(load_settings(self.data_dir))
 
+    def _read_watchlist_polled(self) -> Any:
+        """The watchlist for the 1 s poll's read-only checks, parsed again only on a change.
+
+        Keyed on the file's mtime and size (the panel's ``_poll_watchlist_file`` watches the
+        mtime alone). A file written within the last ``_WATCHLIST_SETTLE_NS`` is parsed every
+        time, so two writes inside one timestamp tick that leave the size alone are never
+        missed. The callers only read the result.
+        """
+        try:
+            st = os.stat(self._watchlist_path)
+        except OSError:
+            # Gone or unreadable: forget the old parse, so a file recreated with the same
+            # mtime and size is still read.
+            self._polled_watchlist = None
+            return wf.read_watchlist(self._watchlist_path, now_ms=_now_ms())
+        sig = (st.st_mtime_ns, st.st_size)
+        cached = self._polled_watchlist
+        if cached is not None and cached[0] == sig:
+            return cached[1]
+        wl = wf.read_watchlist(self._watchlist_path, now_ms=_now_ms())
+        settled = time.time_ns() - st.st_mtime_ns > _WATCHLIST_SETTLE_NS
+        self._polled_watchlist = (sig, wl) if settled else None
+        return wl
+
     def due_watch_items(self) -> list[dict[str, Any]]:
 
-        wl = wf.read_watchlist(self._watchlist_path, now_ms=_now_ms())
+        wl = self._read_watchlist_polled()
         due = wf.find_due_watch_items(wl, now_ms=_now_ms())
         budget = self.activity_budget()
         if budget is None or budget.watch_min_interval_ms <= 0:
@@ -1033,7 +1060,7 @@ class MochiRuntime:
 
     def unnotified_watch_items(self) -> list[dict[str, Any]]:
 
-        wl = wf.read_watchlist(self._watchlist_path, now_ms=_now_ms())
+        wl = self._read_watchlist_polled()
         out = []
         for item in wl.get("items", []):
             changed = item.get("lastChangedAt")
