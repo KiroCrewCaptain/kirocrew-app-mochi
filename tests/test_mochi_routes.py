@@ -10,10 +10,12 @@ import contextlib
 import json
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 import routes_harness
+from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
 from dashboard_owner_helpers import NoConfiguredOwner
 from host_seams import HostSeams
@@ -765,6 +767,46 @@ class TestReset:
             # Back to the orange cat with no custom name — back to the starting state.
             assert body["settings"]["activeAppearance"] == PACK_MOCHI
             assert body["settings"]["petName"] == ""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("level", "teammate", "reset"),
+        [(115, False, True), (115, True, False), (114, False, True), (114, True, True)],
+    )
+    async def test_a_reset_is_the_machine_owners_where_the_host_can_tell(
+        self, tmp_path, level, teammate, reset
+    ) -> None:
+        """A host at 115 can tell a teammate from the machine's owner; an older one cannot."""
+        from mochi.activity_log import LOG_FILE
+        from mochi.settings import load_settings, save_settings
+
+        async def gate(_request, _operation, **scope):
+            assert level >= 115 or not scope, "a host below 115 does not know the argument"
+            if teammate and scope.get("host_only"):
+                return web.json_response({"code": "owner_only"}, status=403)
+            return None
+
+        async with _live_runtime(tmp_path):
+            (tmp_path / LOG_FILE).write_text("[]")
+            save_settings(tmp_path, {"petName": "Spooky"})
+            before = {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+            token = routes._request_ctx.set(SimpleNamespace(sdk_level=level, require_owner=gate))
+            try:
+                res = await routes._handle_reset(_json_request("POST", "/reset", {}))
+                assert res.status == (200 if reset else 403)
+                assert (tmp_path / LOG_FILE).exists() is not reset
+                assert load_settings(tmp_path)["petName"] == ("" if reset else "Spooky")
+                if not reset:
+                    after = {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+                    assert after == before
+                # Every other change stays with whoever passes the plain gate.
+                res = await routes._handle_settings_update(
+                    _json_request("POST", "/settings", {"petName": "Kit"})
+                )
+                assert res.status == 200
+                assert load_settings(tmp_path)["petName"] == "Kit"
+            finally:
+                routes._request_ctx.reset(token)
 
     @pytest.mark.asyncio
     async def test_reset_stats_serializes_with_tick_and_clears_pending_flush(self, tmp_path) -> None:

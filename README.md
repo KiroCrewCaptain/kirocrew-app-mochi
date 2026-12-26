@@ -136,6 +136,8 @@ memories yet. Start by adding one thing to watch.
   `petdex.dev`. Nothing else.
 - **Turn it off:** **Apps → Library**, open the **⋯** menu on Mochi, choose
   **Disable**. The pet goes away and your data is kept.
+- **Reset it:** from Kiro Crew 0.19.0 on, only the owner of the machine can reset
+  Mochi.
 - **Remove it:** the same menu, **Uninstall**. **Keep app data** is ticked by
   default; untick it to delete the data too.
 

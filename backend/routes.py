@@ -172,7 +172,9 @@ def _route(handler: Handler) -> Callable[[web.Request, Any], Awaitable[web.Respo
     return _served
 
 
-async def _owner_denied(request: web.Request, operation: str) -> web.Response | None:
+async def _owner_denied(
+    request: web.Request, operation: str, *, host_only: bool = False
+) -> web.Response | None:
     """Owner gate for the mutating routes.
 
     A dashboard subject (an empty or missing ``app`` claim) must be the owner
@@ -180,11 +182,12 @@ async def _owner_denied(request: web.Request, operation: str) -> web.Response | 
     owner gate (``ctx.require_owner``), which audits a denial as
     ``mochi.<operation>``. An app token reaches this handler only inside the scope
     ``token_auth`` already granted it (mochi's own token, or a foreign app with a
-    manifest grant), so it passes unchanged.
+    manifest grant), so it passes unchanged. *host_only* asks for the machine's
+    owner alone.
     """
     if not request.get("app"):
         bare = operation.removeprefix(f"{APP_NAME}.")
-        return await require_owner(_request_ctx.get(), request, bare)
+        return await require_owner(_request_ctx.get(), request, bare, host_only=host_only)
     return None
 
 
@@ -1300,7 +1303,8 @@ async def _handle_reset(request: web.Request) -> web.Response:
     it from the app would mean reaching into another subsystem's storage.
     """
 
-    denied = await _owner_denied(request, "mochi.reset")
+    # What a reset destroys, nothing restores.
+    denied = await _owner_denied(request, "mochi.reset", host_only=True)
     if denied is not None:
         return denied
     rt = _rt()
