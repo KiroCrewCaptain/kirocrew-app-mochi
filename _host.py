@@ -350,16 +350,28 @@ def owner_denied_response() -> Any:
     )
 
 
-async def require_owner(ctx: Any, request: Any, operation: str) -> Any | None:
+#: The level from which ``ctx.require_owner`` takes ``host_only``. The app runs below it.
+HOST_ONLY_SDK_LEVEL = 115
+
+
+async def require_owner(
+    ctx: Any, request: Any, operation: str, *, host_only: bool = False
+) -> Any | None:
     """``None`` when the caller is the dashboard owner, else the refusal to return.
 
     *operation* is bare (``"watchlist_update"``): the host prefixes the app's own
     name when it audits a denial, so the audit row reads ``mochi.watchlist_update``
     as the built-in's did. A gateway without the seam refuses everyone.
+
+    *host_only* asks for the machine's owner alone. A gateway below
+    :data:`HOST_ONLY_SDK_LEVEL` does not know the argument and gets the plain call. That
+    is on purpose: a refusal there would take the action from its owner too.
     """
     gate = getattr(ctx, "require_owner", None) if ctx is not None else None
     if not callable(gate):
         return owner_denied_response()
+    if host_only and sdk_level(ctx) >= HOST_ONLY_SDK_LEVEL:
+        return await gate(request, operation, host_only=True)
     return await gate(request, operation)
 
 
