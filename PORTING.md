@@ -18,11 +18,12 @@ This repository was ported from Kiro Crew's built-in Mochi at KiroCrew `main`
   `test/test_mochi_*.py`, and the page's tests (`website/src/test/MochiPageCoverage.test.tsx`
   and the page-module tests under `website/src/apps/mochi/`).
 
-Two of the five desktop windows were ported later: Avatars from KiroCrew `main`
-`6dade6eab6` and Settings from `f601d253b6` (see "The Avatars window" and "The
-Settings window" below). They are built, but nothing opens them yet. Not ported
-here: the other three (`pet`, `panel` and `snip` under `website/src/apps/mochi/`)
-and the desktop shell code that draws all five (`website/electron/mochi/`). Kiro Crew keeps serving both; see "The desktop
+Three of the five desktop windows were ported later: Avatars from KiroCrew `main`
+`6dade6eab6`, Settings from `f601d253b6` and the pet from `f2ecca8b7d` (see "The
+Avatars window", "The Settings window" and "The pet window" below). They are built,
+but nothing opens them yet. Not ported here: the other two (`panel` and `snip` under
+`website/src/apps/mochi/`) and the desktop shell code that draws all five
+(`website/electron/mochi/`). Kiro Crew keeps serving both; see "The desktop
 windows" below.
 
 Paths below refer to that commit. Every Kiro Crew service the built-in took by
@@ -142,15 +143,18 @@ What a later release that moves the windows here needs:
    on. Avatars is ready: `{"id": "avatar", "entry": "dist/avatar.mjs", "kind":
    "panel", "width": 800, "height": 600, "position": "center"}`. So is Settings:
    `{"id": "settings", "entry": "dist/settings.mjs", "kind": "panel", "width": 580,
-   "height": 620, "position": "center"}`. The pet is an overlay on every display
-   (`displays: "all"`), the chat panel a transparent panel beside it, and the
+   "height": 620, "position": "center"}`. The pet is
+   `{"id": "pet", "entry": "dist/pet.mjs", "kind": "overlay", "displays": "all",
+   "openOnEnable": true}`, the chat panel a transparent panel beside it, and the
    snip surface the screen capture capability (`screenCapture`); the gateway
    choice and the reveal-file and open-image calls are the `gatewayChoice` and
    `localFiles` capabilities this manifest already declares (and the owner has
    already approved with the built-in).
-4. `minAppSdkLevel` 8 on the pin, for `platformAccelerators` (the per-platform
-   defaults `CommandOrControl+Shift+M/H/X` on macOS, `Alt+Shift+M/H/X` elsewhere),
-   and level 7 for `displays` and `gutter` (App Kit §35, "Levelling";
+4. App Kit level 124 (kirodotdev/KiroCrew#60693), where `useAppEvents` first
+   delivers this app's own events to its windows: below it the pet neither walks when
+   Mochi asks nor says anything. It includes level 8, for `platformAccelerators`
+   (the per-platform defaults `CommandOrControl+Shift+M/H/X` on macOS,
+   `Alt+Shift+M/H/X` elsewhere), and level 7 for `displays` and `gutter` (App Kit §35, "Levelling";
    `scripts/adoption_pin.py` does not read `desktop.windows`, so the level is set
    by hand).
 
@@ -173,7 +177,7 @@ through the desktop app's window bridge or the dashboard's document:
 | Shown on `ready-to-show` | `ready()` after the first paint |
 | 800 by 600, centred, opaque, always on top | the manifest's `width`, `height` and `position`, above |
 | A file picked with an `<input type="file">`, a pack exported as a browser download | the same |
-| The pet redrawn on the gateway's `mochi:color-map-changed` and `mochi:gallery-packs-changed` | after a save the page tells its own listeners and, with `broadcast`, every other Mochi window (`desktop/bridge.ts`); each reads the saved value again |
+| The pet redrawn on the gateway's `mochi:color-map-changed` and `mochi:gallery-packs-changed` | after a save the page tells its own listeners and, with `broadcast`, every other Mochi window (`desktop/bridge.ts`); each reads the saved value again, also when it hears one of the two events (`useAppEvents`) |
 | `themes.ts`, which adopted the dashboard's stylesheet and named a few colours of its own | the hosted window is the dashboard's own document; the names are in `desktop/window.css` |
 | `mochiLanguage.tsx`, Mochi's own language over the dashboard's | `setLanguageOverride` in `host/i18n.ts`, read from the settings by `WindowRoot` |
 | `src/mochiApi.ts`, `panel/panelBridge.ts` and `pet/petBridge.ts` | `mochiApi.ts` and `packDetail.ts`, with the calls this window makes, over `appFetch` |
@@ -186,10 +190,9 @@ Differences a person can notice, all from the window seam:
 - Its dialogs sit 14 pixels higher, because the title bar is part of the page.
 - It follows the dashboard's installed themes, where the built-in's fell back to
   the default one, and it follows a language changed in the dashboard at once.
-- A change made outside Mochi's windows (another browser or computer) shows when
-  the window is opened again. The gateway publishes the two events above and this
-  app may receive them, but the App Kit SDK's `useAppEvents` does not deliver a
-  published app event to an app's page.
+- On a host below App Kit level 124 a change made outside Mochi's windows (another
+  browser or computer) shows when the window is opened again. From that level on it
+  shows at once: `useAppEvents` delivers the two events above to every window.
 
 `Select File` in the pack editor answers "Not available in this build", as it does
 in the built-in.
@@ -260,6 +263,61 @@ that cannot be read says so instead of reading as empty. The built-in showed
 nothing in the first two cases.
 
 The reset is not here: in the built-in it is in the chat panel's menu.
+
+## The pet window
+
+`ui/src/entries/pet.tsx` and `ui/src/pet/`, built to `ui/dist/pet.mjs`. The page is
+the built-in's (`pet.html`, `pet/main.tsx`, `PetWidget.tsx` with its hooks,
+`PetContextMenu.tsx`, `ContextMenu.tsx`) with its art, walks, bubbles, menu and
+timings.
+
+| Built-in | Here |
+|---|---|
+| `petOverlays.js`: one overlay per display, one of which has the pet | the same, from `displays: "all"`: `onActive` says which copy has it |
+| The page's hit boxes and the shell's cursor poll | `setHitRegions` with the pet, its bubble, or the whole display while the menu is open |
+| Dragging over displays (`mochi-pet:drag-*`) | `beginDrag`, `onDrag`, `endDrag` |
+| `mochi-pet-position.json` | this page's `localStorage` (`mochi:pet-position`); the desktop app keeps the display |
+| `mochi:move`, `mochi:notify`, `mochi:mood`, `pet:state-change`, `mochi:color-map-changed` over the page's own socket | `useAppEvents`, the same names; the state and the look are read again every 60 seconds too |
+| The menu: Appearance Gallery, Settings, quiet mode | `open("avatar")`, `open("settings")`, `POST /quiet` |
+| The menu: Kiro Crew Dashboard, the gateway's address in the browser | `showSession("mochi")`, the Kiro Crew window on Mochi's chat |
+| The menu: Hide, and its shortcut (`mochi-pet:hide-all`) | the page draws nothing and closes `panel`, and opens it again if it was open |
+| A double click: the chat panel | `open("panel")` |
+| The presence beat every 30 seconds, from each display's copy | the same, from the copy that has the pet |
+
+The manifest's `hide-all` shortcut must name `"window": "pet"`: the page hides and
+shows the pet when it hears it.
+
+The position the built-in kept does not carry over. Its hand-off to the desktop app
+(`hostHandOff.js`) copies the Crew and the shortcuts, not the position or the
+display. The pet starts once at the bottom right of the display the pointer is on.
+After that it stays where it is left, on this computer and for each Crew the windows
+load from.
+
+What no App Kit call gives the pet with the permissions Mochi has:
+
+- **What Mochi's chat does.** The built-in's page heard the chat's frames on the
+  dashboard's socket and told the backend (`POST /pet-event`), so the pet thought and
+  worked during a turn, showed an error, and said that a tool waits for approval. An
+  app's page hears only its own events. The pet still shows the states the backend
+  sets itself (background work, moods, walks), and `/pet-event` still takes the rest
+  from any window that can tell. The bubble "Mochi needs your approval" is left out
+  with it; it never had buttons, only the text.
+- **The displays.** The page sees the one it is on, so that is the one Mochi's
+  `query` lists, and a move to another display by its number walks on this one.
+- **The dashboard itself**, without a chat to open it on.
+
+Differences a person can notice:
+
+- A click on another display does not close the menu.
+- A pack with an SVG but no peek of its own shows its own art at the side of a
+  display, where the built-in drew the cat's.
+- A pack edited while the pet wears it is drawn again at once, and a bubble read on
+  one display does not come back on another.
+- The keys beside Hide are shown only when they work.
+- Quiet mode that could not be set is said ("Save failed"), where the built-in was
+  silent.
+
+A copy without the pet draws nothing, walks nowhere and sends nothing.
 
 ## Host seams
 

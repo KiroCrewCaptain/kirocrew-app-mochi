@@ -22,6 +22,7 @@ export const ENTRIES = {
   index: 'src/entries/index.tsx',
   avatar: 'src/entries/avatar.tsx',
   settings: 'src/entries/settings.tsx',
+  pet: 'src/entries/pet.tsx',
 }
 
 export default defineConfig({

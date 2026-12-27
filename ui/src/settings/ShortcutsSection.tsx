@@ -7,10 +7,9 @@ import { Keyboard, X } from 'lucide-react'
 import type { DesktopShortcut } from '../desktop/types'
 import { i18nT } from '../host/i18n'
 import { ELECTRON_MAP, MODIFIER_GLYPHS } from '../shared/config'
+import { IS_MAC } from '../shared/shortcut'
 import { Alert, Section } from './fields'
 import { bindShortcut, listShortcuts } from './settingsApi'
-
-const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
 const MODIFIER_KEYS: Record<string, string> = {
   Meta: IS_MAC ? '⌘' : 'Win',

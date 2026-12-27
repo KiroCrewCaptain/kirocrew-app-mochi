@@ -122,6 +122,14 @@
         "switch_note": "Changer d'instance change aussi l'apparence et l'historique du chat — chaque instance conserve les siens. Une instance enregistrée qui disparaît revient à cet ordinateur.",
         "this_computer": "Cet ordinateur"
       },
+      "menu": {
+        "dashboard": "Tableau de bord {{productName}}",
+        "gallery": "Galerie d'apparences",
+        "hide": "Masquer",
+        "quiet_1h": "Silence pendant 1 heure",
+        "quiet_resume": "Réactiver les notifications (silence jusqu'à {{time}})",
+        "settings": "Paramètres"
+      },
       "mochiPage": {
         "add_failed": "Ajout impossible — ta saisie est toujours là, réessaie.",
         "add_something_above_or_ask_mochi_to_keep_an_eye": "Ajoutez quelque chose ci-dessus, ou demandez à Mochi de surveiller une page",
@@ -183,6 +191,10 @@
         "happy": "Content",
         "scared": "Effrayé",
         "sleepy": "Somnolent"
+      },
+      "petWidget": {
+        "dismiss_bubble": "Fermer le message",
+        "open_chat": "Ouvrir la discussion avec {{name}}"
       },
       "petdex": {
         "by_name": "Par nom ou lien",

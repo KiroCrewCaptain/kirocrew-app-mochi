@@ -234,6 +234,12 @@ export function getPetState(): Promise<PetStateInfo> {
   return request('/pet-state')
 }
 
+/** When quiet mode ends, in ms since the epoch; 0 when it is off. */
+export async function getQuietUntil(): Promise<number> {
+  const { silentUntil } = await request<{ silentUntil?: unknown }>('/pet-state')
+  return typeof silentUntil === 'number' ? silentUntil : 0
+}
+
 export function getPlan(): Promise<MochiPlan> {
   return request('/plan')
 }

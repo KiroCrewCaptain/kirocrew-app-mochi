@@ -122,6 +122,14 @@
         "switch_note": "Trocar também troca a aparência e o histórico do chat — cada instância mantém os seus. Uma instância salva que desaparece recorre a este computador.",
         "this_computer": "Este computador"
       },
+      "menu": {
+        "dashboard": "Painel do {{productName}}",
+        "gallery": "Galeria de aparências",
+        "hide": "Ocultar",
+        "quiet_1h": "Silêncio por 1 hora",
+        "quiet_resume": "Retomar notificações (em silêncio até {{time}})",
+        "settings": "Configurações"
+      },
       "mochiPage": {
         "add_failed": "Não foi possível adicionar — seu texto continua aqui, tente de novo.",
         "add_something_above_or_ask_mochi_to_keep_an_eye": "Adicione algo acima ou peça ao Mochi para ficar de olho em uma página",
@@ -183,6 +191,10 @@
         "happy": "Feliz",
         "scared": "Assustado",
         "sleepy": "Sonolento"
+      },
+      "petWidget": {
+        "dismiss_bubble": "Fechar mensagem",
+        "open_chat": "Abrir conversa com {{name}}"
       },
       "petdex": {
         "by_name": "Por nome ou link",

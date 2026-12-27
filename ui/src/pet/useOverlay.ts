@@ -1,0 +1,81 @@
+/**
+ * The pet's window: one copy covers each display, and the desktop app says which
+ * copy has the pet. Hiding it is this page's: the copies stay, and draw nothing.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { DesktopWindowBridge } from '../desktop/types'
+import type { Point } from './geometry'
+import { reportPresence } from './petApi'
+
+export const PANEL = 'panel'
+/** The shortcut that hides Mochi's windows and brings them back. */
+export const HIDE_SHORTCUT = 'hide-all'
+
+/** The pet is handed to this copy at a point, in the middle of a drag or after one. */
+export interface Arrival extends Point { dragging: boolean }
+
+export function useActive(bridge: DesktopWindowBridge): { active: boolean; arrival: Arrival | null } {
+  const [state, setState] = useState<{ active: boolean; arrival: Arrival | null }>({ active: false, arrival: null })
+  useEffect(() => bridge.onActive?.(({ active, x, y, dragging }) => {
+    setState({ active, arrival: active && x !== undefined && y !== undefined ? { x, y, dragging: dragging === true } : null })
+  }), [bridge])
+  return state
+}
+
+export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggle: () => void } {
+  const [hidden, setHidden] = useState(false)
+  const now = useRef(hidden)
+  now.current = hidden
+  const panelOpen = useRef(false)
+  const reopenPanel = useRef(false)
+
+  const toggle = useCallback(() => {
+    const next = !now.current
+    if (next) {
+      reopenPanel.current = panelOpen.current
+      bridge.close(PANEL)
+    } else if (reopenPanel.current) {
+      bridge.open(PANEL)
+    }
+    setHidden(next)
+    bridge.broadcast?.({ petHidden: next, reopenPanel: reopenPanel.current })
+  }, [bridge])
+
+  useEffect(() => {
+    const offs = [
+      bridge.onShortcut((id) => { if (id === HIDE_SHORTCUT) toggle() }),
+      bridge.onWindowChange?.((id, open) => { if (id === PANEL) panelOpen.current = open }),
+      // Another copy did it. This one may have the pet when it is to come back.
+      bridge.onMessage?.((_from, message) => {
+        const said = message as { petHidden?: unknown; reopenPanel?: unknown } | null
+        if (typeof said?.petHidden !== 'boolean') return
+        reopenPanel.current = said.reopenPanel === true
+        setHidden(said.petHidden)
+      }),
+    ]
+    return () => { for (const off of offs) off?.() }
+  }, [bridge, toggle])
+
+  return { hidden, toggle }
+}
+
+const PRESENCE_MS = 30_000
+
+/**
+ * Say every 30 seconds that the desktop app runs, and whether the pet can be seen:
+ * Mochi does no work on its own without the first, and counts time together only
+ * with the second. One copy speaks for all.
+ */
+export function usePresence(speaks: boolean, shown: boolean): void {
+  useEffect(() => {
+    if (!speaks) return
+    const beat = () => reportPresence(shown && document.visibilityState === 'visible')
+    beat()
+    const timer = setInterval(beat, PRESENCE_MS)
+    document.addEventListener('visibilitychange', beat)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', beat)
+    }
+  }, [speaks, shown])
+}

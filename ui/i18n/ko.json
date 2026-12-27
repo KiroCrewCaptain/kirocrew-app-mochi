@@ -122,6 +122,14 @@
         "switch_note": "전환하면 외형과 채팅 기록도 함께 바뀝니다 — 인스턴스마다 각자 보관합니다. 저장된 인스턴스가 사라지면 이 컴퓨터로 돌아갑니다.",
         "this_computer": "이 컴퓨터"
       },
+      "menu": {
+        "dashboard": "{{productName}} 대시보드",
+        "gallery": "외형 갤러리",
+        "hide": "숨기기",
+        "quiet_1h": "1시간 동안 조용히",
+        "quiet_resume": "알림 재개 ({{time}}까지 조용히)",
+        "settings": "설정"
+      },
       "mochiPage": {
         "add_failed": "추가하지 못했습니다 — 입력한 내용은 그대로 있으니 다시 시도하세요.",
         "add_something_above_or_ask_mochi_to_keep_an_eye": "위에서 항목을 추가하거나, Mochi에게 페이지를 지켜봐 달라고 하세요",
@@ -183,6 +191,10 @@
         "happy": "행복",
         "scared": "겁먹음",
         "sleepy": "졸림"
+      },
+      "petWidget": {
+        "dismiss_bubble": "메시지 닫기",
+        "open_chat": "{{name}}와(과) 채팅 열기"
       },
       "petdex": {
         "by_name": "이름 또는 링크로",

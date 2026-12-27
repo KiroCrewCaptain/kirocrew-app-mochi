@@ -1,6 +1,9 @@
-import { c as desktopBridge, l as onCloseRequest, n as WindowRoot, s as announceChange, t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-C_fij6LG.mjs";
-import { A as getStats, C as getMcpServers, F as updateSettings, L as appFetch, S as getBgUsage, T as getModels, _ as i18nT, h as fmtPercent, k as getSettings, n as moodLabel } from "./chunks/i18nKeys-BZupEelE.mjs";
-import { a as formatDate, c as shouldShowStat, i as formatCompanionTime, n as MODIFIER_GLYPHS, o as formatThinkingTime, s as getTopMoods, t as ELECTRON_MAP } from "./chunks/config-FTNgzLmg.mjs";
+import { d as desktopBridge, n as WindowRoot, p as onCloseRequest, u as announceChange } from "./chunks/WindowRoot-nKFMl5aw.mjs";
+import { E as getStats, N as appFetch, T as getSettings, _ as getBgUsage, b as getModels, f as i18nT, j as updateSettings, u as fmtPercent, v as getMcpServers } from "./chunks/builtinPacks-DJRSko--.mjs";
+import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-v36dXqNl.mjs";
+import { n as moodLabel } from "./chunks/i18nKeys-CMKVcPOm.mjs";
+import { a as formatDate, c as shouldShowStat, i as formatCompanionTime, n as MODIFIER_GLYPHS, o as formatThinkingTime, s as getTopMoods, t as ELECTRON_MAP } from "./chunks/config-C0g7i9i8.mjs";
+import { t as IS_MAC } from "./chunks/shortcut-lD9bXeqF.mjs";
 import { fmtNumber } from "@kirocrew/app-sdk";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Bell, BookOpen, Bot, Brain, Camera, Cat, ChevronDown, ChevronRight, Clock, EyeOff, Flame, Info, Keyboard, MessageCircle, MonitorSmartphone, Moon, MousePointer, Palette, PawPrint, Plug, Plus, Settings, Smile, Sun, X, Zap } from "lucide-react";
@@ -1268,7 +1271,6 @@ var MemoriesSection = ({ stats, petName }) => {
 * Mochi's shortcuts on this computer. The desktop app takes a chord only right
 * after the person pressed it, so one is bound when it is recorded, not on Save.
 */
-var IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 var MODIFIER_KEYS = {
 	Meta: IS_MAC ? "⌘" : "Win",
 	Control: "Ctrl",
@@ -1567,6 +1569,15 @@ var SettingsPanel = ({ onClose }) => {
 	const [asking, setAsking] = useState(false);
 	const patch = original && config ? changedSettings(original, config) : {};
 	const isDirty = Object.keys(patch).length > 0 || crew !== savedCrew;
+	/** The form as it is now, for a save that began on an earlier one. */
+	const latest = useRef({
+		config,
+		crew
+	});
+	latest.current = {
+		config,
+		crew
+	};
 	const handleClose = useCallback(() => {
 		if (isDirty) setAsking(true);
 		else onClose();
@@ -1629,6 +1640,10 @@ var SettingsPanel = ({ onClose }) => {
 	const handleSave = async () => {
 		setSaveError(null);
 		setCrewWaiting(false);
+		const editedSince = () => {
+			const now = latest.current;
+			return now.crew !== crew || now.config !== null && Object.keys(changedSettings(config, now.config)).length > 0;
+		};
 		if (Object.keys(patch).length > 0) {
 			try {
 				await saveSettings(patch);
@@ -1637,6 +1652,7 @@ var SettingsPanel = ({ onClose }) => {
 				return;
 			}
 			setOriginal(config);
+			if (editedSince()) return;
 		}
 		if (crew !== savedCrew) {
 			const result = await chooseCrew(crew);
@@ -1651,7 +1667,7 @@ var SettingsPanel = ({ onClose }) => {
 				return;
 			}
 		}
-		onClose();
+		if (!editedSince()) onClose();
 	};
 	const handleDiscard = () => {
 		setConfig(original);
@@ -2129,7 +2145,14 @@ var ModelSection = ({ config, edit }) => {
 			alive = false;
 		};
 	}, []);
-	if (models.length === 0) return null;
+	const listed = models.map((m) => ({
+		value: m.model_id || m.model_name,
+		label: m.model_name
+	}));
+	if (config.bgModel && !listed.some((m) => m.value === config.bgModel)) listed.push({
+		value: config.bgModel,
+		label: config.bgModel
+	});
 	return /* @__PURE__ */ jsx(Section, {
 		title: i18nT("apps.mochi.settingsPanel.model"),
 		children: /* @__PURE__ */ jsx(SelectField, {
@@ -2139,10 +2162,7 @@ var ModelSection = ({ config, edit }) => {
 			options: [{
 				value: "",
 				label: i18nT("apps.mochi.settingsPanel.bg_model_default")
-			}, ...models.map((m) => ({
-				value: m.model_id || m.model_name,
-				label: m.model_name
-			}))],
+			}, ...listed],
 			onChange: (bgModel) => edit({ bgModel })
 		})
 	});

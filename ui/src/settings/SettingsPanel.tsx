@@ -1,7 +1,7 @@
 /**
  * Mochi's settings. An edit is held here until Save; closing with one asks first.
  */
-import { useCallback, useEffect, useState, type FC } from 'react'
+import { useCallback, useEffect, useRef, useState, type FC } from 'react'
 import {
   Bell,
   Bot,
@@ -86,6 +86,10 @@ export const SettingsPanel: FC<{ onClose: () => void }> = ({ onClose }) => {
   const patch = original && config ? changedSettings(original, config) : {}
   const isDirty = Object.keys(patch).length > 0 || crew !== savedCrew
 
+  /** The form as it is now, for a save that began on an earlier one. */
+  const latest = useRef({ config, crew })
+  latest.current = { config, crew }
+
   const handleClose = useCallback(() => {
     if (isDirty) setAsking(true)
     else onClose()
@@ -140,6 +144,11 @@ export const SettingsPanel: FC<{ onClose: () => void }> = ({ onClose }) => {
   const handleSave = async () => {
     setSaveError(null)
     setCrewWaiting(false)
+    // What was typed since is not saved: the window stays open for it.
+    const editedSince = () => {
+      const now = latest.current
+      return now.crew !== crew || (now.config !== null && Object.keys(changedSettings(config, now.config)).length > 0)
+    }
     if (Object.keys(patch).length > 0) {
       try {
         await saveSettings(patch)
@@ -148,6 +157,7 @@ export const SettingsPanel: FC<{ onClose: () => void }> = ({ onClose }) => {
         return
       }
       setOriginal(config)
+      if (editedSince()) return
     }
     // Last: when the windows move to the Crew, the desktop app closes this one.
     if (crew !== savedCrew) {
@@ -163,7 +173,7 @@ export const SettingsPanel: FC<{ onClose: () => void }> = ({ onClose }) => {
         return
       }
     }
-    onClose()
+    if (!editedSince()) onClose()
   }
 
   const handleDiscard = () => {
@@ -377,16 +387,17 @@ const ModelSection: FC<SectionProps> = ({ config, edit }) => {
     getModels().then((rows) => { if (alive) setModels(rows) }, () => {})
     return () => { alive = false }
   }, [])
-  // Without the list the picker would show the default over a model that is set.
-  if (models.length === 0) return null
+  const listed = models.map((m) => ({ value: m.model_id || m.model_name, label: m.model_name }))
+  // The model that is set stays an option when the list lacks it or could not be
+  // read. Without one the picker would show the default.
+  if (config.bgModel && !listed.some((m) => m.value === config.bgModel)) {
+    listed.push({ value: config.bgModel, label: config.bgModel })
+  }
   return (
     <Section title={i18nT('apps.mochi.settingsPanel.model')}>
       <SelectField label={i18nT('apps.mochi.settingsPanel.bg_model')} desc={i18nT('apps.mochi.settingsPanel.bg_model_desc')}
         value={config.bgModel}
-        options={[
-          { value: '', label: i18nT('apps.mochi.settingsPanel.bg_model_default') },
-          ...models.map((m) => ({ value: m.model_id || m.model_name, label: m.model_name })),
-        ]}
+        options={[{ value: '', label: i18nT('apps.mochi.settingsPanel.bg_model_default') }, ...listed]}
         onChange={(bgModel) => edit({ bgModel })} />
     </Section>
   )

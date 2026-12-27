@@ -122,6 +122,14 @@
         "switch_note": "切り替えると外観とチャット履歴も切り替わります — 各インスタンスが独自に保持されます。保存されたインスタンスが失われた場合はこのコンピューターにフォールバックします。",
         "this_computer": "このコンピューター"
       },
+      "menu": {
+        "dashboard": "{{productName}} ダッシュボード",
+        "gallery": "外観ギャラリー",
+        "hide": "非表示",
+        "quiet_1h": "1時間静か",
+        "quiet_resume": "通知を再開 ({{time}} まで静か)",
+        "settings": "設定"
+      },
       "mochiPage": {
         "add_failed": "追加できませんでした — 入力はまだここにあります。もう一度試してください。",
         "add_something_above_or_ask_mochi_to_keep_an_eye": "上に何かを追加するか、Mochi にページを監視するよう頼んでください",
@@ -183,6 +191,10 @@
         "happy": "幸せ",
         "scared": "怖い",
         "sleepy": "眠い"
+      },
+      "petWidget": {
+        "dismiss_bubble": "メッセージを閉じる",
+        "open_chat": "{{name}}とのチャットを開く"
       },
       "petdex": {
         "by_name": "名前またはリンク",

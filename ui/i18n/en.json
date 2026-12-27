@@ -122,6 +122,14 @@
         "switch_note": "Switching also switches appearance and chat history — each instance keeps its own. A saved instance that goes away falls back to this computer.",
         "this_computer": "This computer"
       },
+      "menu": {
+        "dashboard": "{{productName}} Dashboard",
+        "gallery": "Appearance Gallery",
+        "hide": "Hide",
+        "quiet_1h": "Quiet for 1 hour",
+        "quiet_resume": "Resume notifications (quiet until {{time}})",
+        "settings": "Settings"
+      },
       "mochiPage": {
         "add_failed": "Could not add that — your input is still here, try again.",
         "add_something_above_or_ask_mochi_to_keep_an_eye": "Add something above, or ask Mochi to keep an eye on a page",
@@ -183,6 +191,10 @@
         "happy": "Happy",
         "scared": "Scared",
         "sleepy": "Sleepy"
+      },
+      "petWidget": {
+        "dismiss_bubble": "Dismiss message",
+        "open_chat": "Open chat with {{name}}"
       },
       "petdex": {
         "by_name": "By name or link",

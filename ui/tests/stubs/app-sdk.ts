@@ -11,6 +11,7 @@
  * the page through the same transport the dashboard hands it.
  */
 
+import { useEffect, useRef } from 'react'
 import { vi } from 'vitest'
 import type { KeyboardEvent } from 'react'
 import type { AppApi, ChatLaunchOptions, DateOptions, NumberOptions } from '@kirocrew/app-sdk'
@@ -31,6 +32,24 @@ export function resetStubSdk(): void {
 
 export function activeLocale(): string {
   return locale
+}
+
+const appListeners = new Map<string, Set<{ current: (data: unknown) => void }>>()
+
+/** Publish an event of the app's backend, as the gateway delivers it. */
+export function stubAppEvent(event: string, data: unknown): void {
+  for (const cb of [...(appListeners.get(event) ?? [])]) cb.current(data)
+}
+
+export function useAppEvents(event: string, callback: (data: unknown) => void): void {
+  const cb = useRef(callback)
+  cb.current = callback
+  useEffect(() => {
+    const own = appListeners.get(event) ?? new Set()
+    appListeners.set(event, own)
+    own.add(cb)
+    return () => { own.delete(cb) }
+  }, [event])
 }
 
 export function useLanguageGeneration(): number {

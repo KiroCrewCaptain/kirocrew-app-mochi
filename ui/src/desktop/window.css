@@ -1,6 +1,6 @@
 /*
- * The document styles of Mochi's opaque windows. The desktop app hosts a window
- * in the dashboard's document, so its stylesheet and theme are already there.
+ * The document styles of Mochi's windows. The desktop app hosts a window in the
+ * dashboard's document, so its stylesheet and theme are already there.
  */
 .mochi-window {
   display: flex;
@@ -8,6 +8,20 @@
   height: 100vh;
   overflow: hidden;
   background: var(--bg);
+}
+/* Over a whole display: nothing but the pet may be drawn. */
+.mochi-overlay {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+}
+body:has(.mochi-overlay),
+body:has(.mochi-overlay)::before {
+  background: transparent !important;
+}
+.mochi-window,
+.mochi-overlay {
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
@@ -92,4 +106,12 @@
 }
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+@keyframes mochiBubbleIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mochiBubbleOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-8px); }
 }

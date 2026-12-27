@@ -122,6 +122,14 @@
         "switch_note": "Cambiare istanza cambia anche aspetto e cronologia della chat — ogni istanza conserva i propri. Un'istanza salvata che scompare ricade su questo computer.",
         "this_computer": "Questo computer"
       },
+      "menu": {
+        "dashboard": "Dashboard di {{productName}}",
+        "gallery": "Galleria degli aspetti",
+        "hide": "Nascondi",
+        "quiet_1h": "Silenzio per 1 ora",
+        "quiet_resume": "Riattiva le notifiche (silenzio fino alle {{time}})",
+        "settings": "Impostazioni"
+      },
       "mochiPage": {
         "add_failed": "Non è stato possibile aggiungerlo: il tuo testo è ancora qui, riprova.",
         "add_something_above_or_ask_mochi_to_keep_an_eye": "Aggiungi qualcosa sopra o chiedi a Mochi di tenere d'occhio una pagina",
@@ -183,6 +191,10 @@
         "happy": "Felice",
         "scared": "Spaventato",
         "sleepy": "Assonnato"
+      },
+      "petWidget": {
+        "dismiss_bubble": "Chiudi messaggio",
+        "open_chat": "Apri chat con {{name}}"
       },
       "petdex": {
         "by_name": "Per nome o link",
