@@ -21,9 +21,8 @@ This repository was ported from Kiro Crew's built-in Mochi at KiroCrew `main`
 The five desktop windows were ported later: Avatars from KiroCrew `main`
 `6dade6eab6`, Settings from `f601d253b6`, the pet from `f2ecca8b7d`, the chat
 panel from `8886210df0` and the snip window from `d4a3f301a3` (see the section of
-each below). They are built, but nothing opens them yet. Kiro Crew keeps serving its
-own (`website/src/apps/mochi/`) and the desktop shell code that draws them
-(`website/electron/mochi/`); see "The desktop windows" below.
+each below). They open from 0.2.0 on;
+see "The desktop windows" below.
 
 Paths below refer to that commit. Every Kiro Crew service the built-in took by
 private name is reached through a public App Kit seam since 0.1.2 ("Host seams"
@@ -106,89 +105,34 @@ watch list, the stats and every setting are on disk and are kept.
 
 ## The desktop windows
 
-This app declares **no `desktop` block**, on purpose. Mochi's pet, chat panel,
-Settings, Avatars and snip windows, and its three global shortcuts, are drawn by
-the desktop shell's own Mochi code (`website/electron/mochi/` in Kiro Crew), from
-the window pages Kiro Crew still ships at `/app-windows/mochi/{pet,panel,settings,avatar,snip}.html`.
-That code finds Mochi by its record's name and `enabled` flag, so it draws exactly
-what it draws today over this app's routes, which are the built-in's.
+From 0.2.0 on this app declares its five windows and three global shortcuts
+(`desktop` in `app.json`), and the desktop app's window host draws them from this
+repository's pages. Up to 0.1.4 it declared none, and the desktop shell's own Mochi
+code (`website/electron/mochi/` in Kiro Crew) drew them from the pages Kiro Crew ships
+at `/app-windows/mochi/`.
 
-A `desktop` block is not safe yet. A newer gateway can meet an older desktop app:
-the desktop app's own bundled gateway is never newer than it, but one installed
-separately, run as a service or reached over a tunnel updates on its own. Before
-releasing this version, every desktop shell a user can have was loaded in Node
-(its real `mochi/index.js` reconcile and, where it has one, its real window host,
-with Electron stubbed) and fed the `/api/apps` row an adopted Mochi sends:
+What the version needs from Kiro Crew:
 
-| Desktop app | Record with no `desktop` block (this release) | Record that declares `desktop` windows |
-|---|---|---|
-| 0.12.0 to 0.12.2 (no window host) | the built-in pet, panel and three shortcuts | the same |
-| 0.13.0-rc.1 | the built-in pet, panel and shortcuts; the host hosts nothing | the host refuses `displays` and `gutter`, so the same; a block without them makes the host open a second pet beside the built-in one |
-| 0.13.0-rc.2, rc.3, the `release/0.13.0` line | the built-in pet, panel and shortcuts; the host hosts nothing | TWO pets: the host's and the built-in's (the built-in reads only `enabled`) |
-| Kiro Crew `main` with kirodotdev/KiroCrew#37454 | the built-in pet, panel and shortcuts; the host hosts nothing | the host's pet only, and NO global shortcuts: the built-in stands down but keeps its chords reserved as a plain shell owner, so the host refuses them to this app |
+1. App Kit level 125 (kirodotdev/KiroCrew#60778), where `useChatActivity` tells the
+   windows what the chat does. `minKiroCrewVersion` is the first release with it.
+2. A shell whose own Mochi code stands down for a record that declares `desktop`
+   (kirodotdev/KiroCrew#37454) and hands its shortcuts over (`{ app: true }` in
+   `website/electron/mochi/shortcuts.js`, app-kit-platform §35, "One hand-over"). It
+   copies the shortcuts a person chose and the Crew the windows were pointed at
+   (`hostHandOff.js`), not the pet's place.
+3. `permissions.chatLaunch` for the chat named `mochi`, which the chat window makes,
+   shows and deletes. The built-in did not declare it. So this version is no adoption
+   target: Kiro Crew's pin stays at 0.1.4, and 0.2.0 reaches everybody as an ordinary
+   update. Kiro Crew lists what it adds and goes on after one yes
+   (kirodotdev/KiroCrew#61132); no automatic update takes it.
 
-With the app off, no desktop app draws anything in either column.
+A newer gateway can meet an older desktop app, since one installed separately, run as a
+service or reached over a tunnel updates on its own. The shells of 0.13.0-rc.2, rc.3
+and the `release/0.13.0` line would then draw two pets, this app's and their own, and
+those up to 0.12.2 their own only. The remedy is to update the desktop app.
 
-What a later release that moves the windows here needs:
-
-1. A desktop release that every supported desktop app has: the built-in's code
-   stands down for a record that declares `desktop` (#37454) only from Kiro Crew's
-   first release that carries it, and the 0.13.0 release candidates do not.
-2. Mochi's shortcut reservation handed over to the app (`{ app: true }` in
-   `website/electron/mochi/shortcuts.js`, app-kit-platform §35, "One hand-over"),
-   so the host may bind `toggle-window`, `hide-all` and `screen-capture` for this
-   app once the built-in stands down; until then a hosted Mochi has no shortcuts.
-3. The manifest block below. Five windows need App Kit level 119. The capabilities
-   the windows use (`screenCapture`, `localFiles`, `gatewayChoice`) are declared
-   already, and the owner has approved them with the built-in.
-4. `permissions.chatLaunch` with `{"keyPrefix": "mochi-", "agents": ["mochi"],
-   "ownKey": true}` (App Kit levels 10 and 120), without which the chat panel can
-   show Mochi's chat but neither make it nor have it deleted. The built-in's
-   manifest does not declare it, because the built-in called `/api/chat/slots`
-   itself, so adoption refuses it today as a wider grant. That is to be settled in
-   Kiro Crew first. Deleting also needs level 121.
-5. App Kit level 125 (kirodotdev/KiroCrew#60778), where `useChatActivity` tells the
-   windows what the chat does. It includes level 124 (#60693), where `useAppEvents`
-   first delivers this app's own events to them: below it the pet neither walks when
-   Mochi asks nor says anything. It includes level 8, for `platformAccelerators`
-   (the per-platform defaults `CommandOrControl+Shift+M/H/X` on macOS,
-   `Alt+Shift+M/H/X` elsewhere), and level 7 for `displays` and `gutter` (App Kit §35, "Levelling";
-   `scripts/adoption_pin.py` does not read `desktop.windows`, so the level is set
-   by hand).
-
-What `app.json` gets then, beside what it has (`permissions` keeps its other
-entries):
-
-```json
-{
-  "minKiroCrewVersion": "0.19.0",
-  "permissions": {
-    "chatLaunch": {"keyPrefix": "mochi-", "agents": ["mochi"], "ownKey": true}
-  },
-  "desktop": {
-    "windows": [
-      {"id": "pet", "entry": "dist/pet.mjs", "kind": "overlay", "displays": "all", "openOnEnable": true},
-      {"id": "panel", "entry": "dist/panel.mjs", "kind": "panel", "width": 420, "height": 600, "position": "bottom-right"},
-      {"id": "settings", "entry": "dist/settings.mjs", "kind": "panel", "width": 580, "height": 620, "position": "center"},
-      {"id": "avatar", "entry": "dist/avatar.mjs", "kind": "panel", "width": 800, "height": 600, "position": "center"},
-      {"id": "snip", "entry": "dist/snip.mjs", "kind": "overlay"}
-    ],
-    "shortcuts": [
-      {"id": "toggle-window", "accelerator": "Alt+Shift+M", "platformAccelerators": {"macos": "CommandOrControl+Shift+M"}, "window": "pet"},
-      {"id": "hide-all", "accelerator": "Alt+Shift+H", "platformAccelerators": {"macos": "CommandOrControl+Shift+H"}, "window": "pet"},
-      {"id": "screen-capture", "accelerator": "Alt+Shift+X", "platformAccelerators": {"macos": "CommandOrControl+Shift+X"}, "window": "snip"}
-    ]
-  }
-}
-```
-
-`minKiroCrewVersion` is the first release with level 125. Kiro Crew's `main` was at
-0.19.0 when that level was written; check it before the release. The two shortcuts of
-the chat and of hiding go to the pet, the window that is always open and knows whether
-the chat is.
-
-Until then, deleting the window pages or the shell code from Kiro Crew leaves
-every desktop app with no pet.
+The two shortcuts of the chat and of hiding go to the pet, the window that is always
+open and knows whether the chat is.
 
 ## The Avatars window
 
@@ -201,7 +145,7 @@ through the desktop app's window bridge or the dashboard's document:
 
 | Built-in | Here |
 |---|---|
-| Opened with the pet's "Avatars" and Settings' button (`mochi-avatar:open`) | `open("avatar")` from those windows once they are here; until then nothing opens it |
+| Opened with the pet's "Avatars" and Settings' button (`mochi-avatar:open`) | `open("avatar")` from those windows |
 | Closed with the native title bar | a title bar the page draws (`desktop/WindowRoot.tsx`): the same title, a drag area, and a button that calls `close()` |
 | Shown on `ready-to-show` | `ready()` after the first paint |
 | 800 by 600, centred, opaque, always on top | the manifest's `width`, `height` and `position`, above |
@@ -337,9 +281,6 @@ A mood is drawn over the state, as before. A turn that starts ends a lasting moo
 The bubble of a wait stays until the wait ends. Another bubble covers it only while
 that one is shown. A press opens the chat and puts it away on every display, also on
 one plugged in later; the next wait says it again.
-
-On a host below level 125, and until the manifest declares `chatLaunch`, the chat
-reads as idle, and the pet shows the rest.
 
 What no App Kit call gives the pet with the permissions Mochi has:
 
@@ -506,7 +447,7 @@ desktop windows" above).
 | Built-in | Here | Notes |
 |---|---|---|
 | `src/kiro_crew/apps/builtins/mochi/tests/test_*.py`, Kiro Crew's `test/test_mochi_*.py` | `tests/test_*.py` | Imports changed; Kiro Crew is a pinned test dependency (`tests/requirements.txt`), so the suites exercise the real host modules as they did. Direct handler calls run with the app context a registry dispatch carries (`tests/conftest.py`); a suite that registered the built-in's routes on an aiohttp application mounts the route records the way the registry serves them (`tests/routes_harness.py`). The source scans read this tree. `TestLifecycleHookResolution` (the built-in's dotted hook resolution) became `tests/test_hook_loading.py`, which drives the gateway's own loader and dispatcher over an installed copy. `test_mochi_owner_gate.py` checks the same 403 `owner_only` through `ctx.require_owner`. |
-| (none) | `tests/test_manifest_contract.py`, `tests/test_routes_table.py`, `tests/test_mcp_launch.py`, `tests/test_no_host_imports.py`, `tests/test_host_bridge.py` | The manifest held to the built-in's, no `desktop` block, the committed bundle's imports; the route table; the manifest's MCP launch started as the gateway starts it, answering from the app's data directory; only `_host.py` reaches Kiro Crew, and only the backend SDK by module path; how `_host.py` refuses on an older gateway. |
+| (none) | `tests/test_manifest_contract.py`, `tests/test_routes_table.py`, `tests/test_mcp_launch.py`, `tests/test_no_host_imports.py`, `tests/test_host_bridge.py` | The manifest held to the built-in's but for `chatLaunch` and the `desktop` block, the committed bundle's imports; the route table; the manifest's MCP launch started as the gateway starts it, answering from the app's data directory; only `_host.py` reaches Kiro Crew, and only the backend SDK by module path; how `_host.py` refuses on an older gateway. |
 | `website/src/test/MochiPageCoverage.test.tsx` and the page-module tests under `website/src/apps/mochi/` | `ui/tests/` | Run under happy-dom with the polyfills Kiro Crew's suite installs. The category picker's tests choose "New category…" from the host's select.  |
 | The Avatars window's tests: `website/src/test/` (`GalleryPanelCoverage`, `ColorCustomizerCoverage`, `MochiPackEditorCoverage`, `MochiSpriteImporterCoverage`, `MochiSavePresetFocus`, `MochiApiCoverage`), those under `website/src/apps/mochi/`, and those of the inline confirm and the two renderers | `ui/tests/`, same names | Imports changed. A file that covers several windows keeps only this window's cases. `MochiApiCoverage` also holds the pack cases of `mochiApiSeam.test.ts`. |
 | `mochiWindowEntriesCov80.test.tsx`, `mochiLanguage.coverage.test.tsx` | `ui/tests/windowRoot.test.tsx` | The same promises over the window bridge: shown after the first paint, closed from the title bar, nothing without a bridge, Mochi's own language. |

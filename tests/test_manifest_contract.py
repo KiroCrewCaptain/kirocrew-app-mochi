@@ -4,20 +4,18 @@ Kiro Crew adopts a user's built-in record onto this repository in place, at a
 pinned commit, with no consent dialog, so the tree must be something it can take
 over unchanged:
 
-- the same name, permissions, platform and ``defaultEnabled`` as the built-in
+- the same name, platform and ``defaultEnabled`` as the built-in
   (``tests/fixtures/builtin-app.json`` is its manifest at the commit this was
-  ported from). A widened grant would be held back or force the app off, and
-  adoption refuses that. The version may move forward, never back;
+  ported from), and the same permissions but for ``chatLaunch``, which the chat
+  window needs. With it this version is no adoption target: Kiro Crew's pin stays at
+  0.1.4, and this one reaches everybody as an ordinary update that asks the owner.
+  The version may move forward, never back;
 - the same agents, the same skills and the same MCP server name, the server
   started from this tree's own launcher and asking for nothing the built-in's
   declaration did not (adoption carries a stdio server only within it);
-- NO ``desktop`` block. Desktop shells released before the window host learned
-  to stand a built-in's shell code down (Kiro Crew 0.13.0-rc.1 to rc.3 and the
-  ``release/0.13.0`` line) would host a declared pet beside the built-in pet
-  they still draw, and a newer one would take the built-in's global shortcuts
-  away. Without the block, every shell keeps drawing Mochi's windows from the
-  pages Kiro Crew ships at ``/app-windows/mochi/``, over this app's routes
-  (PORTING.md, "The desktop windows");
+- a ``desktop`` block with the five windows and three shortcuts, and the oldest
+  Kiro Crew whose shell stands its own Mochi code down for it. An older shell
+  would draw a second pet (PORTING.md, "The desktop windows");
 - nothing that needs a build at install time, and no symlinks or file names a
   Windows checkout cannot hold;
 - a committed UI bundle that imports only the modules the dashboard provides and
@@ -151,8 +149,11 @@ def _version(text: str) -> tuple[int, ...]:
 
 def test_identity_and_grants_are_the_built_ins() -> None:
     mine, builtin = _manifest(), _builtin()
-    for key in ("name", "permissions", "platform", "defaultEnabled", "agents", "skills"):
+    for key in ("name", "platform", "defaultEnabled", "agents", "skills"):
         assert mine[key] == builtin[key], key
+    launch = mine["permissions"].pop("chatLaunch")
+    assert launch == {"keyPrefix": "mochi-", "agents": ["mochi"], "ownKey": True}
+    assert mine["permissions"] == builtin["permissions"]
     assert mine["defaultEnabled"] is False
 
 
@@ -174,8 +175,17 @@ def test_the_display_fields_are_the_built_ins() -> None:
         assert mine[key] == builtin[key], key
 
 
-def test_no_desktop_block() -> None:
-    assert "desktop" not in _manifest()
+def test_the_windows_and_shortcuts() -> None:
+    """Each window opens a committed page, and each shortcut goes to a declared window."""
+    manifest = _manifest()
+    assert _version(manifest["minKiroCrewVersion"]) >= (0, 19, 0)
+    windows = {w["id"]: w for w in manifest["desktop"]["windows"]}
+    assert set(windows) == {"pet", "panel", "settings", "avatar", "snip"}
+    for window in windows.values():
+        assert (APP_ROOT / "ui" / window["entry"]).is_file(), window["entry"]
+    assert [w for w in windows if windows[w].get("openOnEnable")] == ["pet"]
+    shortcuts = {s["id"]: s["window"] for s in manifest["desktop"]["shortcuts"]}
+    assert shortcuts == {"toggle-window": "pet", "hide-all": "pet", "screen-capture": "snip"}
 
 
 def test_the_mcp_server_is_the_built_ins_started_from_this_tree() -> None:
@@ -243,7 +253,7 @@ def test_the_page_entry_is_committed() -> None:
 
 
 def test_the_window_entries_are_committed() -> None:
-    """The windows already built here, which no manifest block opens yet."""
+    """The page and the five windows."""
     assert {path.name for path in DIST.glob("*.mjs")} == {"index.mjs", "avatar.mjs", "settings.mjs", "pet.mjs", "panel.mjs", "snip.mjs"}
 
 
