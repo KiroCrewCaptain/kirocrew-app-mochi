@@ -129,7 +129,7 @@ describe('its place', () => {
   it.each([null, { x: 'a' as unknown as number, y: 1 }])('is the bottom right the first time: %j', async (at) => {
     await mount(at)
     expect(spot()).toEqual([window.innerWidth - SIZE - 80, window.innerHeight - SIZE - 120])
-    expect(sent('/peeking')).toEqual([])
+    expect(sent('/peeking')).toEqual([{ peeking: false }])
   })
 
   it('is kept inside a display that is smaller now', async () => {
@@ -261,6 +261,9 @@ describe('at a side of the display', () => {
     await mount({ x: 0, y: 400 })
     expect(art()).toBe(toDataUri(peekSvg))
     expect(sent('/peeking')).toEqual([{ peeking: true }])
+    await bridge.activate({ active: false })
+    await bridge.activate({ active: true })
+    expect(sent('/peeking')).toEqual([{ peeking: true }, { peeking: true }])
     await says('thinking')
     await tick(150)
     expect(art()).toBe(toDataUri(peekThinkingSvg))
@@ -276,6 +279,16 @@ describe('at a side of the display', () => {
     expect(drawn()).toContain('robo-idle')
     expect(regions()[0].x).toBe(spot()[0] + shift)
   })
+})
+
+it('says that it no longer peeks when its display was unplugged and it is in the open on another', async () => {
+  // The copy on the display that stays. The one that said "peeking" is gone.
+  render(<PetWindow />)
+  await tick(50)
+  await bridge.activate({ active: false })
+  expect(sent('/peeking')).toEqual([])
+  await bridge.activate({ active: true, x: 300, y: 400 })
+  expect(sent('/peeking')).toEqual([{ peeking: false }])
 })
 
 describe('what it says', () => {
@@ -295,7 +308,7 @@ describe('what it says', () => {
 
     await notify('Again')
     fireEvent.click(box())
-    expect(bridge.broadcast).toHaveBeenCalledExactlyOnceWith({ petBubbleRead: true })
+    expect(bridge.broadcast).toHaveBeenLastCalledWith({ petBubbleRead: true })
     await tick(300)
     expect(screen.queryByText('Again')).toBeNull()
   })
@@ -374,7 +387,7 @@ describe('a walk', () => {
     await tick(6000)
     expect(spot()).toEqual([0, 400])
     expect(art()).toBe(toDataUri(peekSvg))
-    expect(sent('/peeking')).toEqual([{ peeking: true }])
+    expect(sent('/peeking')).toEqual([{ peeking: false }, { peeking: true }])
   })
 
   it('stops where the pet is grabbed', async () => {
@@ -418,11 +431,11 @@ describe('a drag', () => {
     to(80, 420)
     fireEvent.mouseUp(window)
     expect(spot()).toEqual([0, 420])
-    expect(sent('/peeking')).toEqual([{ peeking: true }])
+    expect(sent('/peeking')).toEqual([{ peeking: false }, { peeking: true }])
     // Taken out again, it stops peeking as soon as it moves.
     grab()
     to(400, 420)
-    expect(sent('/peeking')).toEqual([{ peeking: true }, { peeking: false }])
+    expect(sent('/peeking')).toEqual([{ peeking: false }, { peeking: true }, { peeking: false }])
   })
 
   it('moves the pet to another display with the desktop app', async () => {
@@ -571,6 +584,23 @@ describe('hiding', () => {
     expect(spot()).toEqual([300, 400])
     expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
     expect(sent('/presence').at(-1)).toEqual({ visible: true })
+  })
+
+  it('is told to a copy that opens later, which asks for it once', async () => {
+    await mount()
+    const asked = () => bridge.broadcast.mock.calls.filter(([m]) => (m as { petAsksHidden?: boolean }).petAsksHidden)
+    expect(asked()).toEqual([[{ petAsksHidden: true }]])
+    await bridge.activate({ active: true })
+    expect(asked()).toHaveLength(1)
+    // Shown, it has nothing to answer.
+    bridge.broadcast.mockClear()
+    await bridge.hear('pet', { petAsksHidden: true })
+    expect(bridge.broadcast).not.toHaveBeenCalled()
+    await bridge.press('hide-all')
+    bridge.broadcast.mockClear()
+    await bridge.hear('pet', { petAsksHidden: true })
+    expect(bridge.broadcast).toHaveBeenCalledExactlyOnceWith({ petHidden: true, reopenPanel: false })
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('holds for the copy the pet comes to, and leaves a closed chat closed', async () => {

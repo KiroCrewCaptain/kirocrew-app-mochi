@@ -310,7 +310,12 @@ function useHidden(bridge) {
 		});
 	}, [bridge]);
 	useEffect(() => {
+		let asked = false;
 		const offs = [
+			bridge.onActive?.(() => {
+				if (!asked) bridge.broadcast?.({ petAsksHidden: true });
+				asked = true;
+			}),
 			bridge.onShortcut((id) => {
 				if (id === "hide-all") toggle();
 			}),
@@ -319,6 +324,10 @@ function useHidden(bridge) {
 			}),
 			bridge.onMessage?.((_from, message) => {
 				const said = message;
+				if (said?.petAsksHidden === true && now.current) bridge.broadcast?.({
+					petHidden: true,
+					reopenPanel: reopenPanel.current
+				});
 				if (typeof said?.petHidden !== "boolean") return;
 				reopenPanel.current = said.reopenPanel === true;
 				setHidden(said.petHidden);
@@ -908,9 +917,10 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 		setPos(p);
 	}, []);
 	const [edge, setEdge] = useState(null);
-	const tucked = useRef(edge);
+	/** What the backend was told; `undefined` in a copy that has not had the pet yet. */
+	const tucked = useRef();
 	const tuck = useCallback((next) => {
-		if (next === null !== (tucked.current === null)) reportPeeking(next !== null);
+		if (tucked.current === void 0 || next === null !== (tucked.current === null)) reportPeeking(next !== null);
 		tucked.current = next;
 		setEdge(next);
 	}, []);
@@ -957,10 +967,14 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 		}
 	});
 	useEffect(() => {
-		if (!active) return;
+		if (!active) {
+			tucked.current = void 0;
+			setEdge(null);
+			return;
+		}
 		handOver(arrival?.dragging === true);
 		moveTo(arrival ?? savedPosition());
-		if (!arrival?.dragging) tuck(edgeAt(at.current.x));
+		tuck(arrival?.dragging ? null : edgeAt(at.current.x));
 		reportDisplay();
 		window.addEventListener("resize", reportDisplay);
 		return () => {
@@ -968,8 +982,6 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 			handOver(false);
 			stop();
 			closeMenu();
-			tucked.current = null;
-			setEdge(null);
 		};
 	}, [
 		active,

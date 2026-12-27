@@ -54,9 +54,10 @@ export function PetWidget({ bridge, active, arrival, hidden, onHide }: {
   }, [])
 
   const [edge, setEdge] = useState<Edge | null>(null)
-  const tucked = useRef(edge)
+  /** What the backend was told; `undefined` in a copy that has not had the pet yet. */
+  const tucked = useRef<Edge | null>()
   const tuck = useCallback((next: Edge | null) => {
-    if ((next === null) !== (tucked.current === null)) reportPeeking(next !== null)
+    if (tucked.current === undefined || (next === null) !== (tucked.current === null)) reportPeeking(next !== null)
     tucked.current = next
     setEdge(next)
   }, [])
@@ -101,10 +102,15 @@ export function PetWidget({ bridge, active, arrival, hidden, onHide }: {
   })
 
   useEffect(() => {
-    if (!active) return
+    if (!active) {
+      // The next copy says how the pet is there, so nothing is said here.
+      tucked.current = undefined
+      setEdge(null)
+      return
+    }
     handOver(arrival?.dragging === true)
     moveTo(arrival ?? savedPosition())
-    if (!arrival?.dragging) tuck(edgeAt(at.current.x))
+    tuck(arrival?.dragging ? null : edgeAt(at.current.x))
     reportDisplay()
     window.addEventListener('resize', reportDisplay)
     return () => {
@@ -112,9 +118,6 @@ export function PetWidget({ bridge, active, arrival, hidden, onHide }: {
       handOver(false)
       stop()
       closeMenu()
-      // Not a peek that ended: the pet is on another display now.
-      tucked.current = null
-      setEdge(null)
     }
   }, [active, arrival, closeMenu, handOver, moveTo, stop, tuck])
 

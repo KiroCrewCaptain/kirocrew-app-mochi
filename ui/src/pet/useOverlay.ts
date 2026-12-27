@@ -42,12 +42,22 @@ export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggl
   }, [bridge])
 
   useEffect(() => {
+    // A display that was plugged in gets a copy which has not heard that the pet is
+    // hidden. The first word about the pet's place says that this one can be answered.
+    let asked = false
     const offs = [
+      bridge.onActive?.(() => {
+        if (!asked) bridge.broadcast?.({ petAsksHidden: true })
+        asked = true
+      }),
       bridge.onShortcut((id) => { if (id === HIDE_SHORTCUT) toggle() }),
       bridge.onWindowChange?.((id, open) => { if (id === PANEL) panelOpen.current = open }),
       // Another copy did it. This one may have the pet when it is to come back.
       bridge.onMessage?.((_from, message) => {
-        const said = message as { petHidden?: unknown; reopenPanel?: unknown } | null
+        const said = message as { petHidden?: unknown; reopenPanel?: unknown; petAsksHidden?: unknown } | null
+        if (said?.petAsksHidden === true && now.current) {
+          bridge.broadcast?.({ petHidden: true, reopenPanel: reopenPanel.current })
+        }
         if (typeof said?.petHidden !== 'boolean') return
         reopenPanel.current = said.reopenPanel === true
         setHidden(said.petHidden)
