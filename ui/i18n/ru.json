@@ -485,6 +485,14 @@
     },
     "confirmDialog": {
       "cancel": "Отмена"
+    },
+    "snipOverlay": {
+      "cancel": "Отмена",
+      "cancel_screen_snip": "Отменить снимок экрана",
+      "crop_screen_capture": "Обрезать снимок экрана",
+      "drag_to_capture_an_area_release_to_attach_esc_to": "Выделите область перетаскиванием · отпустите, чтобы вложить · Esc — отмена",
+      "drag_to_select_the_screen_region_to_capture": "Перетащите, чтобы выбрать область экрана для захвата",
+      "screen_capture_drag_the_area_you_want_it_attache": "Снимок экрана — выделите нужную область; она вложится автоматически при отпускании"
     }
   },
   "nav": {

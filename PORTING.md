@@ -18,14 +18,12 @@ This repository was ported from Kiro Crew's built-in Mochi at KiroCrew `main`
   `test/test_mochi_*.py`, and the page's tests (`website/src/test/MochiPageCoverage.test.tsx`
   and the page-module tests under `website/src/apps/mochi/`).
 
-Four of the five desktop windows were ported later: Avatars from KiroCrew `main`
-`6dade6eab6`, Settings from `f601d253b6`, the pet from `f2ecca8b7d` and the chat
-panel from `8886210df0` (see "The Avatars window", "The Settings window", "The pet
-window" and "The chat panel window" below). They are built, but nothing opens them
-yet. Not ported here: the last one (`snip` under
-`website/src/apps/mochi/`) and the desktop shell code that draws all five
-(`website/electron/mochi/`). Kiro Crew keeps serving both; see "The desktop
-windows" below.
+The five desktop windows were ported later: Avatars from KiroCrew `main`
+`6dade6eab6`, Settings from `f601d253b6`, the pet from `f2ecca8b7d`, the chat
+panel from `8886210df0` and the snip window from `d4a3f301a3` (see the section of
+each below). They are built, but nothing opens them yet. Kiro Crew keeps serving its
+own (`website/src/apps/mochi/`) and the desktop shell code that draws them
+(`website/electron/mochi/`); see "The desktop windows" below.
 
 Paths below refer to that commit. Every Kiro Crew service the built-in took by
 private name is reached through a public App Kit seam since 0.1.2 ("Host seams"
@@ -140,18 +138,9 @@ What a later release that moves the windows here needs:
    `website/electron/mochi/shortcuts.js`, app-kit-platform §35, "One hand-over"),
    so the host may bind `toggle-window`, `hide-all` and `screen-capture` for this
    app once the built-in stands down; until then a hosted Mochi has no shortcuts.
-3. The five windows on the window seam, which takes five from App Kit level 119
-   on. Avatars is ready: `{"id": "avatar", "entry": "dist/avatar.mjs", "kind":
-   "panel", "width": 800, "height": 600, "position": "center"}`. So is Settings:
-   `{"id": "settings", "entry": "dist/settings.mjs", "kind": "panel", "width": 580,
-   "height": 620, "position": "center"}`. The pet is
-   `{"id": "pet", "entry": "dist/pet.mjs", "kind": "overlay", "displays": "all",
-   "openOnEnable": true}`, the chat panel `{"id": "panel", "entry": "dist/panel.mjs",
-   "kind": "panel", "width": 420, "height": 600, "position": "bottom-right"}`, and the
-   snip surface the screen capture capability (`screenCapture`); the gateway
-   choice and the reveal-file and open-image calls are the `gatewayChoice` and
-   `localFiles` capabilities this manifest already declares (and the owner has
-   already approved with the built-in).
+3. The manifest block below. Five windows need App Kit level 119. The capabilities
+   the windows use (`screenCapture`, `localFiles`, `gatewayChoice`) are declared
+   already, and the owner has approved them with the built-in.
 4. `permissions.chatLaunch` with `{"keyPrefix": "mochi-", "agents": ["mochi"],
    "ownKey": true}` (App Kit levels 10 and 120), without which the chat panel can
    show Mochi's chat but neither make it nor have it deleted. The built-in's
@@ -166,6 +155,37 @@ What a later release that moves the windows here needs:
    `Alt+Shift+M/H/X` elsewhere), and level 7 for `displays` and `gutter` (App Kit §35, "Levelling";
    `scripts/adoption_pin.py` does not read `desktop.windows`, so the level is set
    by hand).
+
+What `app.json` gets then, beside what it has (`permissions` keeps its other
+entries):
+
+```json
+{
+  "minKiroCrewVersion": "0.19.0",
+  "permissions": {
+    "chatLaunch": {"keyPrefix": "mochi-", "agents": ["mochi"], "ownKey": true}
+  },
+  "desktop": {
+    "windows": [
+      {"id": "pet", "entry": "dist/pet.mjs", "kind": "overlay", "displays": "all", "openOnEnable": true},
+      {"id": "panel", "entry": "dist/panel.mjs", "kind": "panel", "width": 420, "height": 600, "position": "bottom-right"},
+      {"id": "settings", "entry": "dist/settings.mjs", "kind": "panel", "width": 580, "height": 620, "position": "center"},
+      {"id": "avatar", "entry": "dist/avatar.mjs", "kind": "panel", "width": 800, "height": 600, "position": "center"},
+      {"id": "snip", "entry": "dist/snip.mjs", "kind": "overlay"}
+    ],
+    "shortcuts": [
+      {"id": "toggle-window", "accelerator": "Alt+Shift+M", "platformAccelerators": {"macos": "CommandOrControl+Shift+M"}, "window": "pet"},
+      {"id": "hide-all", "accelerator": "Alt+Shift+H", "platformAccelerators": {"macos": "CommandOrControl+Shift+H"}, "window": "pet"},
+      {"id": "screen-capture", "accelerator": "Alt+Shift+X", "platformAccelerators": {"macos": "CommandOrControl+Shift+X"}, "window": "snip"}
+    ]
+  }
+}
+```
+
+`minKiroCrewVersion` is the first release with level 125. Kiro Crew's `main` was at
+0.19.0 when that level was written; check it before the release. The two shortcuts of
+the chat and of hiding go to the pet, the window that is always open and knows whether
+the chat is.
 
 Until then, deleting the window pages or the shell code from Kiro Crew leaves
 every desktop app with no pet.
@@ -418,9 +438,36 @@ What `ChatPanel` does not give:
 - **The dashboard's settings.** "Manage in Settings", "Change default mode" and the
   like in the composer's menus do nothing here.
 
-A file dropped or pasted goes to the composer, as in the dashboard. A picture this
-app took goes there with `attachRef` (level 122) from this page only. The snip
-window cannot hand it over with the bridge, whose messages end at 64 Ki characters.
+A file dropped or pasted goes to the composer, as in the dashboard. A picture from the
+snip window goes there with `attachRef` (level 122).
+
+## The snip window
+
+`ui/src/entries/snip.tsx` and `ui/src/snip/`, built to `ui/dist/snip.mjs`. The page is
+the built-in's (`snip.html`, `snip/main.tsx`) with the dashboard's crop surface
+(`SnipOverlay`, `useScreenSnip`), its texts, and its way out: whatever goes wrong
+closes it.
+
+| Built-in | Here |
+|---|---|
+| `snipWindow.js`: a window over the display the pointer is on, hidden until the page has a frame | an `overlay`, which the page shows with `ready()` once it has one |
+| The shell gives the window the keyboard, for Escape | `setFocusable(true)` |
+| One capture per window, at the screen's own pixels | the same request, made once as the page opens (`screenCapture`) |
+| The shell closes it after 90 seconds | the page does |
+| The shell opens the panel and sends it the picture (`mochi-snip:result`) | the page opens `panel` and offers the picture over a `BroadcastChannel` (`snip/handOver.ts`) |
+| `POST /stat` from the panel | from this page, once the chat window has the picture |
+
+Mochi's windows load from one origin in the desktop app's one session, so a
+`BroadcastChannel` reaches from one to the other and takes a picture of any size.
+Nothing is written to a file on the way. The chat window asks for a picture when it
+opens, and the snip window, out of sight by then, keeps it until the chat has taken
+it. A chat window that does not open in the 90 seconds loses it. Any page of the
+dashboard's origin in that session can hear the channel, another app's page included;
+app pages can reach each other there already. The built-in's way went through the
+shell, where no page could hear it.
+
+Differences a person can notice: none is intended. The surface's buttons and text are
+drawn without the dashboard's own stylesheet classes, so they may differ by a pixel.
 
 ## Host seams
 
@@ -458,9 +505,10 @@ desktop windows" above).
 |---|---|---|
 | `src/kiro_crew/apps/builtins/mochi/tests/test_*.py`, Kiro Crew's `test/test_mochi_*.py` | `tests/test_*.py` | Imports changed; Kiro Crew is a pinned test dependency (`tests/requirements.txt`), so the suites exercise the real host modules as they did. Direct handler calls run with the app context a registry dispatch carries (`tests/conftest.py`); a suite that registered the built-in's routes on an aiohttp application mounts the route records the way the registry serves them (`tests/routes_harness.py`). The source scans read this tree. `TestLifecycleHookResolution` (the built-in's dotted hook resolution) became `tests/test_hook_loading.py`, which drives the gateway's own loader and dispatcher over an installed copy. `test_mochi_owner_gate.py` checks the same 403 `owner_only` through `ctx.require_owner`. |
 | (none) | `tests/test_manifest_contract.py`, `tests/test_routes_table.py`, `tests/test_mcp_launch.py`, `tests/test_no_host_imports.py`, `tests/test_host_bridge.py` | The manifest held to the built-in's, no `desktop` block, the committed bundle's imports; the route table; the manifest's MCP launch started as the gateway starts it, answering from the app's data directory; only `_host.py` reaches Kiro Crew, and only the backend SDK by module path; how `_host.py` refuses on an older gateway. |
-| `website/src/test/MochiPageCoverage.test.tsx` and the page-module tests under `website/src/apps/mochi/` | `ui/tests/` | Run under happy-dom with the polyfills Kiro Crew's suite installs. The category picker's tests choose "New category…" from the host's select. The tests of the windows not ported stay in Kiro Crew with them. |
+| `website/src/test/MochiPageCoverage.test.tsx` and the page-module tests under `website/src/apps/mochi/` | `ui/tests/` | Run under happy-dom with the polyfills Kiro Crew's suite installs. The category picker's tests choose "New category…" from the host's select.  |
 | The Avatars window's tests: `website/src/test/` (`GalleryPanelCoverage`, `ColorCustomizerCoverage`, `MochiPackEditorCoverage`, `MochiSpriteImporterCoverage`, `MochiSavePresetFocus`, `MochiApiCoverage`), those under `website/src/apps/mochi/`, and those of the inline confirm and the two renderers | `ui/tests/`, same names | Imports changed. A file that covers several windows keeps only this window's cases. `MochiApiCoverage` also holds the pack cases of `mochiApiSeam.test.ts`. |
 | `mochiWindowEntriesCov80.test.tsx`, `mochiLanguage.coverage.test.tsx` | `ui/tests/windowRoot.test.tsx` | The same promises over the window bridge: shown after the first paint, closed from the title bar, nothing without a bridge, Mochi's own language. |
 | `MochiWatchlistPanel.coverage`, `MochiPinnedChipA11y`, `MochiChatAppCoverage` | `ui/tests/panelWindow.test.tsx` | The cases that still apply, driven through the whole window. Those of the built-in's own transcript and composer have no subject here. |
+| `snip/main.coverage.test.tsx`, `SnipOverlay.test.tsx`, `useScreenSnip.test.ts` | `ui/tests/snipWindow.test.tsx` | The same promises over the window bridge, and the picture's way to the chat window. |
 | (none) | `ui/tests/catalogs.test.ts` | Every key a source file names is in the bundled English catalog. |
 | The Mochi cases of Kiro Crew's `test_windows_held_file_renames.py`, `test_windows_replace_retry_sweep.py`, `test_secret_file_owner_dacl.py`, `test_regex_anchor_contract.py` and `test_redaction_call_sites.py` | `tests/test_mochi_core_contracts.py` | Moved here with the deletion of the built-in copy: a held pack file on Windows, the sharing-violation retry of the queue and activity-log writers, their owner-only temp files, the validators' `\Z` anchors and the browser-sink redactor. |

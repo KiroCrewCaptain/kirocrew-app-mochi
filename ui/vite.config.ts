@@ -24,6 +24,7 @@ export const ENTRIES = {
   settings: 'src/entries/settings.tsx',
   pet: 'src/entries/pet.tsx',
   panel: 'src/entries/panel.tsx',
+  snip: 'src/entries/snip.tsx',
 }
 
 export default defineConfig({

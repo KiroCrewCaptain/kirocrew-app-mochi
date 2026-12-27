@@ -1,4 +1,4 @@
-import { D as getSettings, F as appFetch, I as setTransport, N as updateSettings, a as isBuiltinPack, d as currentLocale, f as i18nT, i as builtinPackMetas, o as resolveActivePackId, p as setLanguageOverride, r as builtinPackDetail } from "./builtinPacks-Cm4F5O0g.mjs";
+import { A as updateSettings, M as appFetch, N as setTransport, a as isBuiltinPack, c as currentLocale, i as builtinPackMetas, l as i18nT, o as resolveActivePackId, r as builtinPackDetail, u as setLanguageOverride, w as getSettings } from "./builtinPacks-BQiUOSnO.mjs";
 import { useAppApi, useAppEvents, useLanguageGeneration } from "@kirocrew/app-sdk";
 import { Fragment, useEffect, useState } from "react";
 import { X } from "lucide-react";
@@ -651,8 +651,11 @@ function useWindowLanguage() {
 	}, []);
 	return currentLocale();
 }
-/** What every window does on its first draw; the bridge is `null` outside the desktop app. */
-function useDesktopWindow() {
+/**
+* What every window does on its first draw; the bridge is `null` outside the desktop
+* app. Without *ready* the page says itself when the window can be shown.
+*/
+function useDesktopWindow(ready = true) {
 	const [bridge] = useState(() => {
 		injectCss("window", window_default);
 		return desktopBridge();
@@ -664,20 +667,20 @@ function useDesktopWindow() {
 	useEffect(() => {
 		if (!bridge) return;
 		const off = listenForChanges(bridge);
-		const frame = requestAnimationFrame(() => bridge.ready());
+		const frame = ready ? requestAnimationFrame(() => bridge.ready()) : 0;
 		return () => {
 			cancelAnimationFrame(frame);
 			off();
 		};
-	}, [bridge]);
+	}, [bridge, ready]);
 	return {
 		bridge,
 		language
 	};
 }
 /** The root of the transparent window over a whole display. It has no frame of its own. */
-function OverlayRoot({ children }) {
-	const { bridge } = useDesktopWindow();
+function OverlayRoot({ ready, children }) {
+	const { bridge } = useDesktopWindow(ready);
 	return bridge && /* @__PURE__ */ jsx("div", {
 		className: "mochi-overlay",
 		children: children(bridge)

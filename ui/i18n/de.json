@@ -471,6 +471,14 @@
     },
     "confirmDialog": {
       "cancel": "Abbrechen"
+    },
+    "snipOverlay": {
+      "cancel": "Abbrechen",
+      "cancel_screen_snip": "Bildschirmausschnitt abbrechen",
+      "crop_screen_capture": "Bildschirmaufnahme zuschneiden",
+      "drag_to_capture_an_area_release_to_attach_esc_to": "Ziehen, um einen Bereich zu erfassen · loslassen zum Anhängen · Esc zum Abbrechen",
+      "drag_to_select_the_screen_region_to_capture": "Ziehen, um den zu erfassenden Bildschirmbereich auszuwählen",
+      "screen_capture_drag_the_area_you_want_it_attache": "Bildschirmaufnahme — ziehe den gewünschten Bereich; er wird beim Loslassen automatisch angehängt"
     }
   },
   "nav": {

@@ -89,6 +89,8 @@ declare module '@kirocrew/app-sdk' {
     slotKey: string
     conversationOnly?: boolean
     onStatus?: (status: ChatPanelStatus) => void
+    /** Level 122. Puts files into the composer; `null` while the chat is not on screen. */
+    attachRef?: { current: ((files: readonly File[]) => void) | null }
   }>
   export function useImeGuard(): ImeGuard
   export function useLanguageGeneration(): number

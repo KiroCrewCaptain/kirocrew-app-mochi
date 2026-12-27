@@ -16,6 +16,7 @@ const report = (path: string, body: unknown) => { post(path, body).catch(() => {
 export const reportPresence = (visible: boolean) => report('/presence', { visible })
 export const reportPeeking = (peeking: boolean) => report('/peeking', { peeking })
 export const reportDrag = () => report('/stat', { kind: 'drag' })
+export const reportScreenshot = () => report('/stat', { kind: 'screenshot' })
 export const reportWalkDone = () => report('/walk-done', {})
 export const reportWalked = (pixels: number) => { if (pixels > 0) report('/walk-distance', { pixels }) }
 

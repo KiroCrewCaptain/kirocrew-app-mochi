@@ -471,6 +471,14 @@
     },
     "confirmDialog": {
       "cancel": "रद्द करें"
+    },
+    "snipOverlay": {
+      "cancel": "रद्द करें",
+      "cancel_screen_snip": "स्क्रीन स्निप रद्द करें",
+      "crop_screen_capture": "स्क्रीन कैप्चर क्रॉप करें",
+      "drag_to_capture_an_area_release_to_attach_esc_to": "क्षेत्र कैप्चर करने के लिए ड्रैग करें · अटैच करने के लिए छोड़ें · रद्द करने के लिए Esc",
+      "drag_to_select_the_screen_region_to_capture": "कैप्चर करने के लिए स्क्रीन का क्षेत्र चुनने के लिए ड्रैग करें",
+      "screen_capture_drag_the_area_you_want_it_attache": "स्क्रीन कैप्चर — जो क्षेत्र चाहिए उसे ड्रैग करें; छोड़ने पर यह स्वतः अटैच हो जाता है"
     }
   },
   "nav": {

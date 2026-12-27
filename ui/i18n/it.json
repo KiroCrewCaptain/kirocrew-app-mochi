@@ -478,6 +478,14 @@
     },
     "confirmDialog": {
       "cancel": "Annulla"
+    },
+    "snipOverlay": {
+      "cancel": "Annulla",
+      "cancel_screen_snip": "Annulla il ritaglio dello schermo",
+      "crop_screen_capture": "Ritaglia la schermata",
+      "drag_to_capture_an_area_release_to_attach_esc_to": "Trascina per catturare un'area · rilascia per allegare · Esc per annullare",
+      "drag_to_select_the_screen_region_to_capture": "Trascina per selezionare l'area dello schermo da catturare",
+      "screen_capture_drag_the_area_you_want_it_attache": "Cattura dello schermo — trascina l'area desiderata; viene allegata automaticamente al rilascio"
     }
   },
   "nav": {

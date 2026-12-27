@@ -478,6 +478,14 @@
     },
     "confirmDialog": {
       "cancel": "Cancelar"
+    },
+    "snipOverlay": {
+      "cancel": "Cancelar",
+      "cancel_screen_snip": "Cancelar captura de tela",
+      "crop_screen_capture": "Recortar captura de tela",
+      "drag_to_capture_an_area_release_to_attach_esc_to": "Arraste para capturar uma área · solte para anexar · Esc para cancelar",
+      "drag_to_select_the_screen_region_to_capture": "Arraste para selecionar a região da tela a capturar",
+      "screen_capture_drag_the_area_you_want_it_attache": "Captura de tela — arraste a área desejada; ela é anexada automaticamente ao soltar"
     }
   },
   "nav": {
