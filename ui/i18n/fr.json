@@ -13,6 +13,98 @@
           "system": "Système"
         }
       },
+      "chatPanel": {
+        "dismiss": "Ignorer"
+      },
+      "color": {
+        "belly": "Ventre",
+        "body_fur": "Corps / Fourrure",
+        "body_outline": "Contour du corps",
+        "chin_legs": "Menton / Pattes",
+        "current_effect": "Actuel",
+        "customize_btn": "Personnaliser les couleurs",
+        "delete": "Supprimer",
+        "ears_shadow": "Oreilles / Ombre",
+        "final": "final",
+        "hide_btn": "Masquer les couleurs",
+        "inner_ear": "Oreille interne",
+        "manual": "Manuel",
+        "outlines": "Contours / Yeux",
+        "paws": "Pattes",
+        "presets": "Préréglages",
+        "prompt_name": "Nom du préréglage",
+        "reset": "Réinitialiser",
+        "save_preset": "Enregistrer comme préréglage",
+        "shadows": "Ombres",
+        "tummy_paws": "Bidon / Coussinets"
+      },
+      "editor": {
+        "author": "Auteur",
+        "author_placeholder": "Votre nom",
+        "author_unknown": "Inconnu",
+        "cancel": "Annuler",
+        "clear": "Effacer",
+        "create_success": "Pack créé",
+        "create_title": "Créer un nouveau pack",
+        "desc_placeholder": "p. ex. un mignon chat orange, un robot en pixels, un lapin duveteux...",
+        "description": "Description du personnage",
+        "edit_title": "Modifier le pack",
+        "flip_x": "Retourner horizontalement",
+        "missing": "Manquant : {{states}}",
+        "moods": "Animations d'humeur",
+        "name": "Nom *",
+        "name_placeholder": "Mon Mochi personnalisé",
+        "optional": "Facultatif",
+        "optional_states": "Animations de coup d'œil",
+        "overwrite": "Remplacer",
+        "peek_hint": "Utilisé quand l'animal jette un œil depuis le bord de l'écran. Revient à inactif/réflexion si non défini.",
+        "required_states": "États requis",
+        "save": "Enregistrer",
+        "save_as": "Remplacer l'existant ou enregistrer comme nouveau ?",
+        "save_new": "Enregistrer comme nouveau",
+        "save_success": "Pack enregistré",
+        "saving": "Enregistrement…",
+        "select_file": "Sélectionner un fichier",
+        "size_hint": "Recommandé : SVG 128×128px ou Lottie JSON",
+        "use_same_as": "Utiliser la même animation qu'un autre état"
+      },
+      "error": {
+        "panel_body": "Le panneau de chat a rencontré une erreur inattendue. Tu peux le recharger sans perdre ta session.",
+        "panel_retry": "Recharger le panneau",
+        "panel_title": "Un problème est survenu"
+      },
+      "errors": {
+        "apply_pack": "Impossible d'appliquer le pack",
+        "create_sprite_pack": "Impossible de créer le pack de sprites",
+        "delete": "La suppression a échoué",
+        "export": "L'export a échoué",
+        "import": "L'import a échoué",
+        "import_file": "Impossible d'importer le fichier",
+        "invalid_file": "Fichier invalide",
+        "load_pack_data": "Impossible de charger les données du pack",
+        "load_pack_detail": "Impossible de charger les détails du pack",
+        "load_packs": "Impossible de charger les packs",
+        "save": "L'enregistrement a échoué"
+      },
+      "gallery": {
+        "active": "Actif",
+        "apply": "Appliquer",
+        "built_in": "Intégré",
+        "create_new": "Créer un pack SVG/Lottie",
+        "custom": "Personnalisé",
+        "delete": "Supprimer",
+        "delete_confirm": "Supprimer le pack d'apparence « {{name}} » ? Impossible à annuler.",
+        "edit": "Modifier",
+        "empty": "Aucun pack d'apparence",
+        "export": "Exporter",
+        "export_success": "Exporté avec succès",
+        "import_bundle": "Importer un pack",
+        "import_success": "Importé avec succès",
+        "loading": "Chargement…",
+        "moods": "Animations d'humeur",
+        "states": "Animations d'état",
+        "title": "Galerie d'apparences"
+      },
       "instances": {
         "blurb": "Mochi est un seul animal, et chaque {{productName}} a le sien. Choisissez qui il accompagne — seules les instances connectées en ce moment sont affichées.",
         "connecting": "connexion…",
@@ -92,9 +184,54 @@
         "scared": "Effrayé",
         "sleepy": "Somnolent"
       },
+      "petdex": {
+        "by_name": "Par nom ou lien",
+        "cancel": "Annuler",
+        "choose_file": "Choisir un fichier…",
+        "failed": "Impossible d'importer cet animal",
+        "fetch": "Obtenir l'animal",
+        "fetching": "Récupération…",
+        "imported_desc": "Un compagnon importé de petdex.dev ({{slug}}).",
+        "installed": "Déjà sur cette machine",
+        "name_placeholder": "boba — ou un lien petdex.dev/pets/...",
+        "network_note": "Télécharge l'animal depuis petdex.dev. Seul le nom que vous avez saisi quitte cette machine.",
+        "none_installed": "Aucun animal trouvé dans ~/.codex/pets. Installez-en avec : npx petdex install <name>",
+        "own_file": "J'ai déjà les fichiers",
+        "own_file_hint": "Choisissez plutôt une feuille de sprites sur le disque. Si elle utilise la disposition petdex, les lignes sont mappées pour vous.",
+        "title": "Importer depuis Petdex",
+        "unavailable": "L'import Petdex n'est pas disponible dans cette version"
+      },
       "pinned": {
         "empty_hint": "Demandez à {{name}} d'épingler les fichiers que vous voulez suivre",
         "unpin": "Désépingler"
+      },
+      "preset": {
+        "black": "Noir",
+        "british_shorthair": "British Shorthair",
+        "calico": "Tricolore",
+        "orange_tabby": "Tigré roux",
+        "ragdoll": "Ragdoll",
+        "russian_blue": "Bleu russe",
+        "siamese": "Siamois",
+        "tabby": "Tigré",
+        "tuxedo": "Smoking",
+        "white": "Blanc"
+      },
+      "sprite": {
+        "change_file": "Changer de fichier",
+        "dimensions": "({{w}}×{{h}}px → {{cols}} colonnes × {{rows}} lignes)",
+        "edit_title": "Modifier le pack de sprites",
+        "fps": "FPS",
+        "frame_height": "H de l'image",
+        "frame_width": "L de l'image",
+        "frames_short": "{{count}}f",
+        "offset_y": "Décalage Y",
+        "petdex_prefilled": "Cette feuille correspond à la disposition petdex.dev, donc les lignes ci-dessous ont été mappées pour vous. Vérifiez chacune et corrigez ce qui semble incorrect.",
+        "preview": "Image source",
+        "row_n": "Ligne {{n}}",
+        "rows": "Lignes",
+        "select_file": "Sélectionner la feuille de sprites",
+        "title": "Créer un pack de sprites"
       },
       "state": {
         "approval_pending": "Approbation en attente",
@@ -204,6 +341,11 @@
         },
         "title": "Liste de surveillance"
       }
+    }
+  },
+  "components": {
+    "confirmDialog": {
+      "cancel": "Annuler"
     }
   }
 }

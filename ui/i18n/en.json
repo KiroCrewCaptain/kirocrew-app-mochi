@@ -13,6 +13,98 @@
           "system": "System"
         }
       },
+      "chatPanel": {
+        "dismiss": "Dismiss"
+      },
+      "color": {
+        "belly": "Belly",
+        "body_fur": "Body / Fur",
+        "body_outline": "Body Outline",
+        "chin_legs": "Chin / Legs",
+        "current_effect": "Current",
+        "customize_btn": "Customize Colors",
+        "delete": "Delete",
+        "ears_shadow": "Ears / Shadow",
+        "final": "final",
+        "hide_btn": "Hide Colors",
+        "inner_ear": "Inner Ear",
+        "manual": "Manual",
+        "outlines": "Outlines / Eyes",
+        "paws": "Paws",
+        "presets": "Presets",
+        "prompt_name": "Preset name",
+        "reset": "Reset",
+        "save_preset": "Save as Preset",
+        "shadows": "Shadows",
+        "tummy_paws": "Tummy / Pads"
+      },
+      "editor": {
+        "author": "Author",
+        "author_placeholder": "Your Name",
+        "author_unknown": "Unknown",
+        "cancel": "Cancel",
+        "clear": "Clear",
+        "create_success": "Pack created",
+        "create_title": "Create New Pack",
+        "desc_placeholder": "e.g. A cute orange cat, a pixel robot, a fluffy bunny...",
+        "description": "Character Description",
+        "edit_title": "Edit Pack",
+        "flip_x": "Flip Horizontal",
+        "missing": "Missing: {{states}}",
+        "moods": "Mood Animations",
+        "name": "Name *",
+        "name_placeholder": "My Custom Mochi",
+        "optional": "Optional",
+        "optional_states": "Peek Animations",
+        "overwrite": "Overwrite",
+        "peek_hint": "Used when pet peeks from screen edge. Falls back to idle/thinking if not set.",
+        "required_states": "Required States",
+        "save": "Save",
+        "save_as": "Overwrite existing or save as new?",
+        "save_new": "Save as New",
+        "save_success": "Pack saved",
+        "saving": "Saving…",
+        "select_file": "Select File",
+        "size_hint": "Recommended: 128×128px SVG or Lottie JSON",
+        "use_same_as": "Use same animation as another state"
+      },
+      "error": {
+        "panel_body": "The chat panel hit an unexpected error. You can reload it without losing your session.",
+        "panel_retry": "Reload panel",
+        "panel_title": "Something went wrong"
+      },
+      "errors": {
+        "apply_pack": "Failed to apply pack",
+        "create_sprite_pack": "Failed to create sprite pack",
+        "delete": "Delete failed",
+        "export": "Export failed",
+        "import": "Import failed",
+        "import_file": "Failed to import file",
+        "invalid_file": "Invalid file",
+        "load_pack_data": "Failed to load pack data",
+        "load_pack_detail": "Failed to load pack details",
+        "load_packs": "Failed to load packs",
+        "save": "Save failed"
+      },
+      "gallery": {
+        "active": "Active",
+        "apply": "Apply",
+        "built_in": "Built-in",
+        "create_new": "Create SVG/Lottie Pack",
+        "custom": "Custom",
+        "delete": "Delete",
+        "delete_confirm": "Delete appearance pack “{{name}}”? This cannot be undone.",
+        "edit": "Edit",
+        "empty": "No appearance packs",
+        "export": "Export",
+        "export_success": "Exported successfully",
+        "import_bundle": "Import Pack",
+        "import_success": "Imported successfully",
+        "loading": "Loading…",
+        "moods": "Mood Animations",
+        "states": "State Animations",
+        "title": "Appearance Gallery"
+      },
       "instances": {
         "blurb": "Mochi is one pet, and every {{productName}} runs its own. Pick whose company it keeps — only instances connected right now are listed.",
         "connecting": "connecting…",
@@ -92,9 +184,54 @@
         "scared": "Scared",
         "sleepy": "Sleepy"
       },
+      "petdex": {
+        "by_name": "By name or link",
+        "cancel": "Cancel",
+        "choose_file": "Choose a file…",
+        "failed": "Could not import that pet",
+        "fetch": "Get pet",
+        "fetching": "Getting…",
+        "imported_desc": "A pet imported from petdex.dev ({{slug}}).",
+        "installed": "Already on this machine",
+        "name_placeholder": "boba — or a petdex.dev/pets/... link",
+        "network_note": "Downloads the pet from petdex.dev. Only the name you typed leaves this machine.",
+        "none_installed": "No pets found in ~/.codex/pets. Install some with: npx petdex install <name>",
+        "own_file": "Already have the files",
+        "own_file_hint": "Pick a spritesheet from disk instead. If it uses the petdex layout, the rows are mapped for you.",
+        "title": "Import from Petdex",
+        "unavailable": "Petdex import is not available in this build"
+      },
       "pinned": {
         "empty_hint": "Ask {{name}} to pin files you want to track",
         "unpin": "Unpin"
+      },
+      "preset": {
+        "black": "Black",
+        "british_shorthair": "British Shorthair",
+        "calico": "Calico",
+        "orange_tabby": "Orange Tabby",
+        "ragdoll": "Ragdoll",
+        "russian_blue": "Russian Blue",
+        "siamese": "Siamese",
+        "tabby": "Tabby",
+        "tuxedo": "Tuxedo",
+        "white": "White"
+      },
+      "sprite": {
+        "change_file": "Change File",
+        "dimensions": "({{w}}×{{h}}px → {{cols}} cols × {{rows}} rows)",
+        "edit_title": "Edit Sprite Pack",
+        "fps": "FPS",
+        "frame_height": "Frame H",
+        "frame_width": "Frame W",
+        "frames_short": "{{count}}f",
+        "offset_y": "Y Offset",
+        "petdex_prefilled": "This sheet matches the petdex.dev layout, so the rows below were mapped for you. Check each one and change anything that looks wrong.",
+        "preview": "Source Image",
+        "row_n": "Row {{n}}",
+        "rows": "Rows",
+        "select_file": "Select Sprite Sheet",
+        "title": "Create Sprite Pack"
       },
       "state": {
         "approval_pending": "Approval Pending",
@@ -197,6 +334,11 @@
         },
         "title": "Watch List"
       }
+    }
+  },
+  "components": {
+    "confirmDialog": {
+      "cancel": "Cancel"
     }
   }
 }

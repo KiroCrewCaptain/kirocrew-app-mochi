@@ -18,9 +18,11 @@ This repository was ported from Kiro Crew's built-in Mochi at KiroCrew `main`
   `test/test_mochi_*.py`, and the page's tests (`website/src/test/MochiPageCoverage.test.tsx`
   and the page-module tests under `website/src/apps/mochi/`).
 
-Not ported here: the five desktop windows (`pet`, `panel`, `settings`, `avatar`
-and `snip` under `website/src/apps/mochi/`) and the desktop shell code that draws
-them (`website/electron/mochi/`). Kiro Crew keeps serving both; see "The desktop
+The first of the five desktop windows, Avatars, was ported later from KiroCrew
+`main` `6dade6eab6` (see "The Avatars window" below). It is built, but nothing
+opens it yet. Not ported here: the other four (`pet`, `panel`, `settings` and
+`snip` under `website/src/apps/mochi/`) and the desktop shell code that draws all
+five (`website/electron/mochi/`). Kiro Crew keeps serving both; see "The desktop
 windows" below.
 
 Paths below refer to that commit. Every Kiro Crew service the built-in took by
@@ -135,9 +137,10 @@ What a later release that moves the windows here needs:
    `website/electron/mochi/shortcuts.js`, app-kit-platform §35, "One hand-over"),
    so the host may bind `toggle-window`, `hide-all` and `screen-capture` for this
    app once the built-in stands down; until then a hosted Mochi has no shortcuts.
-3. The five windows on the window seam. `desktop.windows` takes at most four, so
-   two of the built-in's windows (Settings and Avatars are both centred panels)
-   become one, or the seam takes a fifth. The pet is an overlay on every display
+3. The five windows on the window seam, which takes five from App Kit level 119
+   on. Avatars is ready: `{"id": "avatar", "entry": "dist/avatar.mjs", "kind":
+   "panel", "width": 800, "height": 600, "position": "center"}`. Settings is a
+   centred panel too. The pet is an overlay on every display
    (`displays: "all"`), the chat panel a transparent panel beside it, and the
    snip surface the screen capture capability (`screenCapture`); the gateway
    choice and the reveal-file and open-image calls are the `gatewayChoice` and
@@ -151,6 +154,51 @@ What a later release that moves the windows here needs:
 
 Until then, deleting the window pages or the shell code from Kiro Crew leaves
 every desktop app with no pet.
+
+## The Avatars window
+
+`ui/src/entries/avatar.tsx`, built to `ui/dist/avatar.mjs`. The page is the
+built-in's (`avatar.html`, `avatar/main.tsx`, `GalleryPanel.tsx`, `PackEditor.tsx`,
+`SpriteImporter.tsx`, `PetdexImporter.tsx`, `ColorCustomizer.tsx` and the modules
+they use) with its actions, texts, errors and confirmations. What its shell code
+(`website/electron/mochi/avatarWindow.js`) and its own page setup did is done
+through the desktop app's window bridge or the dashboard's document:
+
+| Built-in | Here |
+|---|---|
+| Opened with the pet's "Avatars" and Settings' button (`mochi-avatar:open`) | `open("avatar")` from those windows once they are here; until then nothing opens it |
+| Closed with the native title bar | a title bar the page draws (`desktop/WindowRoot.tsx`): the same title, a drag area, and a button that calls `close()` |
+| Shown on `ready-to-show` | `ready()` after the first paint |
+| 800 by 600, centred, opaque, always on top | the manifest's `width`, `height` and `position`, above |
+| A file picked with an `<input type="file">`, a pack exported as a browser download | the same |
+| The pet redrawn on the gateway's `mochi:color-map-changed` and `mochi:gallery-packs-changed` | after a save the page tells its own listeners and, with `broadcast`, every other Mochi window (`desktop/bridge.ts`); each reads the saved value again |
+| `themes.ts`, which adopted the dashboard's stylesheet and named a few colours of its own | the hosted window is the dashboard's own document; the names are in `desktop/window.css` |
+| `mochiLanguage.tsx`, Mochi's own language over the dashboard's | `setLanguageOverride` in `host/i18n.ts`, read from the settings by `WindowRoot` |
+| `src/mochiApi.ts`, `panel/panelBridge.ts` and `pet/petBridge.ts` | `mochiApi.ts` and `packDetail.ts`, with the calls this window makes, over `appFetch` |
+| The dashboard's focus trap, menu keys, Escape order, inline confirm, Lottie and sprite renderers | copies in `ui/src/host/`, without the dashboard's guide markers and its hidden remote Crew state; Lottie is bundled (`THIRD-PARTY-NOTICES`) |
+
+Differences a person can notice, all from the window seam:
+
+- The window cannot be resized or minimized, and the taskbar does not list it. The
+  built-in's could be made larger, or smaller down to 600 by 400.
+- Its dialogs sit 14 pixels higher, because the title bar is part of the page.
+- It follows the dashboard's installed themes, where the built-in's fell back to
+  the default one, and it follows a language changed in the dashboard at once.
+- A change made outside Mochi's windows (another browser or computer) shows when
+  the window is opened again. The gateway publishes the two events above and this
+  app may receive them, but the App Kit SDK's `useAppEvents` does not deliver a
+  published app event to an app's page.
+
+`Select File` in the pack editor answers "Not available in this build", as it does
+in the built-in.
+
+A save ends with an error and writes nothing when what it builds on cannot be
+read (the other packs' colours, the saved presets, the rest of an edited pack's
+art). The built-in saves anyway and loses them.
+
+Not carried over, because no window calls them: `describeAppearance` and its three
+strings. `ConfirmDangerDialog` belongs to the chat panel, and `AnimationResolver`
+to the pet; they come with those windows.
 
 ## Host seams
 
@@ -179,7 +227,7 @@ and the operation that needs it refuses (`tests/test_host_bridge.py`).
 | `constants.WINDOWS_DEVICE_STEMS`, `apps.spawn_sdk.SpawnError` | the backend SDK's `WINDOWS_DEVICE_STEMS` (level 21) and `SpawnError` (level 22) | The same constant and class. |
 | `user_json.loads_user_json` | not used | Only the global `mcp.json` and scope reads used it, and the gateway now does both. |
 
-The five desktop windows and their shell code stay in Kiro Crew (see "The
+Every desktop app still draws the five desktop windows from Kiro Crew (see "The
 desktop windows" above).
 
 ## Tests
@@ -188,6 +236,8 @@ desktop windows" above).
 |---|---|---|
 | `src/kiro_crew/apps/builtins/mochi/tests/test_*.py`, Kiro Crew's `test/test_mochi_*.py` | `tests/test_*.py` | Imports changed; Kiro Crew is a pinned test dependency (`tests/requirements.txt`), so the suites exercise the real host modules as they did. Direct handler calls run with the app context a registry dispatch carries (`tests/conftest.py`); a suite that registered the built-in's routes on an aiohttp application mounts the route records the way the registry serves them (`tests/routes_harness.py`). The source scans read this tree. `TestLifecycleHookResolution` (the built-in's dotted hook resolution) became `tests/test_hook_loading.py`, which drives the gateway's own loader and dispatcher over an installed copy. `test_mochi_owner_gate.py` checks the same 403 `owner_only` through `ctx.require_owner`. |
 | (none) | `tests/test_manifest_contract.py`, `tests/test_routes_table.py`, `tests/test_mcp_launch.py`, `tests/test_no_host_imports.py`, `tests/test_host_bridge.py` | The manifest held to the built-in's, no `desktop` block, the committed bundle's imports; the route table; the manifest's MCP launch started as the gateway starts it, answering from the app's data directory; only `_host.py` reaches Kiro Crew, and only the backend SDK by module path; how `_host.py` refuses on an older gateway. |
-| `website/src/test/MochiPageCoverage.test.tsx` and the page-module tests under `website/src/apps/mochi/` | `ui/tests/` | Run under happy-dom with the polyfills Kiro Crew's suite installs. The category picker's tests choose "New category…" from the host's select. The window tests stay in Kiro Crew with the windows. |
+| `website/src/test/MochiPageCoverage.test.tsx` and the page-module tests under `website/src/apps/mochi/` | `ui/tests/` | Run under happy-dom with the polyfills Kiro Crew's suite installs. The category picker's tests choose "New category…" from the host's select. The tests of the other four windows stay in Kiro Crew with them. |
+| The Avatars window's tests: `website/src/test/` (`GalleryPanelCoverage`, `ColorCustomizerCoverage`, `MochiPackEditorCoverage`, `MochiSpriteImporterCoverage`, `MochiSavePresetFocus`, `MochiApiCoverage`), those under `website/src/apps/mochi/`, and those of the inline confirm and the two renderers | `ui/tests/`, same names | Imports changed. A file that covers several windows keeps only this window's cases. `MochiApiCoverage` also holds the pack cases of `mochiApiSeam.test.ts`. |
+| `mochiWindowEntriesCov80.test.tsx`, `mochiLanguage.coverage.test.tsx` | `ui/tests/windowRoot.test.tsx` | The same promises over the window bridge: shown after the first paint, closed from the title bar, nothing without a bridge, Mochi's own language. |
 | (none) | `ui/tests/catalogs.test.ts` | Every key a source file names is in the bundled English catalog. |
 | The Mochi cases of Kiro Crew's `test_windows_held_file_renames.py`, `test_windows_replace_retry_sweep.py`, `test_secret_file_owner_dacl.py`, `test_regex_anchor_contract.py` and `test_redaction_call_sites.py` | `tests/test_mochi_core_contracts.py` | Moved here with the deletion of the built-in copy: a held pack file on Windows, the sharing-violation retry of the queue and activity-log writers, their owner-only temp files, the validators' `\Z` anchors and the browser-sink redactor. |

@@ -13,6 +13,98 @@
           "system": "सिस्टम"
         }
       },
+      "chatPanel": {
+        "dismiss": "खारिज करें"
+      },
+      "color": {
+        "belly": "पेट",
+        "body_fur": "शरीर / रोआँ",
+        "body_outline": "शरीर की रूपरेखा",
+        "chin_legs": "ठुड्डी / टाँगें",
+        "current_effect": "वर्तमान",
+        "customize_btn": "रंग अनुकूलित करें",
+        "delete": "हटाएँ",
+        "ears_shadow": "कान / छाया",
+        "final": "अंतिम",
+        "hide_btn": "रंग छिपाएँ",
+        "inner_ear": "भीतरी कान",
+        "manual": "मैनुअल",
+        "outlines": "रूपरेखाएँ / आँखें",
+        "paws": "पंजे",
+        "presets": "प्रीसेट",
+        "prompt_name": "प्रीसेट का नाम",
+        "reset": "रीसेट करें",
+        "save_preset": "प्रीसेट के रूप में सहेजें",
+        "shadows": "छायाएँ",
+        "tummy_paws": "पेट / गद्दियाँ"
+      },
+      "editor": {
+        "author": "लेखक",
+        "author_placeholder": "तुम्हारा नाम",
+        "author_unknown": "अज्ञात",
+        "cancel": "रद्द करें",
+        "clear": "साफ़ करें",
+        "create_success": "पैक बनाया गया",
+        "create_title": "नया पैक बनाएँ",
+        "desc_placeholder": "उदा. एक प्यारी नारंगी बिल्ली, एक पिक्सेल रोबोट, एक रोएँदार खरगोश...",
+        "description": "पात्र का विवरण",
+        "edit_title": "पैक संपादित करें",
+        "flip_x": "क्षैतिज रूप से पलटें",
+        "missing": "अनुपस्थित: {{states}}",
+        "moods": "मूड एनिमेशन",
+        "name": "नाम *",
+        "name_placeholder": "मेरा कस्टम Mochi",
+        "optional": "वैकल्पिक",
+        "optional_states": "झाँकने के एनिमेशन",
+        "overwrite": "अधिलेखित करें",
+        "peek_hint": "तब उपयोग होता है जब पालतू स्क्रीन के किनारे से झाँकता है। सेट न होने पर निष्क्रिय/सोच पर लौट आता है।",
+        "required_states": "आवश्यक अवस्थाएँ",
+        "save": "सहेजें",
+        "save_as": "मौजूदा को अधिलेखित करें या नए के रूप में सहेजें?",
+        "save_new": "नए के रूप में सहेजें",
+        "save_success": "पैक सहेजा गया",
+        "saving": "सहेजा जा रहा है…",
+        "select_file": "फ़ाइल चुनें",
+        "size_hint": "अनुशंसित: 128×128px SVG या Lottie JSON",
+        "use_same_as": "किसी अन्य अवस्था जैसा ही एनिमेशन उपयोग करें"
+      },
+      "error": {
+        "panel_body": "चैट पैनल में एक अप्रत्याशित त्रुटि आई। तुम अपना सत्र खोए बिना इसे फिर से लोड कर सकते हो।",
+        "panel_retry": "पैनल फिर से लोड करें",
+        "panel_title": "कुछ गड़बड़ हो गई"
+      },
+      "errors": {
+        "apply_pack": "पैक लागू नहीं हो सका",
+        "create_sprite_pack": "स्प्राइट पैक नहीं बन सका",
+        "delete": "मिटाना विफल रहा",
+        "export": "निर्यात विफल रहा",
+        "import": "आयात विफल रहा",
+        "import_file": "फ़ाइल आयात नहीं हो सकी",
+        "invalid_file": "अमान्य फ़ाइल",
+        "load_pack_data": "पैक का डेटा लोड नहीं हो सका",
+        "load_pack_detail": "पैक का विवरण लोड नहीं हो सका",
+        "load_packs": "पैक लोड नहीं हो सके",
+        "save": "सहेजना विफल रहा"
+      },
+      "gallery": {
+        "active": "सक्रिय",
+        "apply": "लागू करें",
+        "built_in": "अंतर्निहित",
+        "create_new": "SVG/Lottie पैक बनाएँ",
+        "custom": "कस्टम",
+        "delete": "हटाएँ",
+        "delete_confirm": "“{{name}}” रूप पैक हटाएँ? इसे पूर्ववत नहीं किया जा सकता।",
+        "edit": "संपादित करें",
+        "empty": "कोई रूप पैक नहीं",
+        "export": "निर्यात करें",
+        "export_success": "सफलतापूर्वक निर्यात किया गया",
+        "import_bundle": "पैक आयात करें",
+        "import_success": "सफलतापूर्वक आयात किया गया",
+        "loading": "लोड हो रहा है…",
+        "moods": "मूड एनिमेशन",
+        "states": "अवस्था एनिमेशन",
+        "title": "रूप गैलरी"
+      },
       "instances": {
         "blurb": "Mochi एक ही पालतू है, और हर {{productName}} अपना चलाता है। चुनें कि यह किसका साथ दे — केवल अभी कनेक्टेड इंस्टेंस ही सूचीबद्ध हैं।",
         "connecting": "कनेक्ट हो रहा है…",
@@ -92,9 +184,54 @@
         "scared": "डरा हुआ",
         "sleepy": "नींद में"
       },
+      "petdex": {
+        "by_name": "नाम या लिंक द्वारा",
+        "cancel": "रद्द करें",
+        "choose_file": "एक फ़ाइल चुनें…",
+        "failed": "उस पालतू को आयात नहीं किया जा सका",
+        "fetch": "पालतू लाएँ",
+        "fetching": "लाया जा रहा है…",
+        "imported_desc": "petdex.dev से आयात किया गया साथी ({{slug}})।",
+        "installed": "पहले से इस मशीन पर है",
+        "name_placeholder": "boba — या एक petdex.dev/pets/... लिंक",
+        "network_note": "petdex.dev से पालतू डाउनलोड करता है। केवल तुम्हारा टाइप किया नाम ही इस मशीन से बाहर जाता है।",
+        "none_installed": "~/.codex/pets में कोई पालतू नहीं मिला। इनसे कुछ इंस्टॉल करें: npx petdex install <name>",
+        "own_file": "फ़ाइलें पहले से हैं",
+        "own_file_hint": "इसके बजाय डिस्क से एक स्प्राइटशीट चुनो। यदि यह petdex लेआउट उपयोग करती है, तो पंक्तियाँ तुम्हारे लिए मैप कर दी जाती हैं।",
+        "title": "Petdex से आयात करें",
+        "unavailable": "इस बिल्ड में Petdex आयात उपलब्ध नहीं है"
+      },
       "pinned": {
         "empty_hint": "{{name}} से उन फ़ाइलों को पिन करने के लिए कहो जिन्हें तुम ट्रैक करना चाहते हो",
         "unpin": "अनपिन करें"
+      },
+      "preset": {
+        "black": "काला",
+        "british_shorthair": "British Shorthair",
+        "calico": "तिरंगी",
+        "orange_tabby": "नारंगी टैबी",
+        "ragdoll": "Ragdoll",
+        "russian_blue": "रशियन ब्लू",
+        "siamese": "सियामी",
+        "tabby": "टैबी",
+        "tuxedo": "टक्सीडो",
+        "white": "सफ़ेद"
+      },
+      "sprite": {
+        "change_file": "फ़ाइल बदलें",
+        "dimensions": "({{w}}×{{h}}px → {{cols}} कॉलम × {{rows}} पंक्तियाँ)",
+        "edit_title": "स्प्राइट पैक संपादित करें",
+        "fps": "FPS",
+        "frame_height": "फ़्रेम ऊँचाई",
+        "frame_width": "फ़्रेम चौड़ाई",
+        "frames_short": "{{count}}f",
+        "offset_y": "Y ऑफ़सेट",
+        "petdex_prefilled": "यह शीट petdex.dev लेआउट से मेल खाती है, इसलिए नीचे की पंक्तियाँ तुम्हारे लिए मैप कर दी गई हैं। हर एक जाँचो और जो गलत लगे उसे बदलो।",
+        "preview": "स्रोत छवि",
+        "row_n": "पंक्ति {{n}}",
+        "rows": "पंक्तियाँ",
+        "select_file": "स्प्राइट शीट चुनें",
+        "title": "स्प्राइट पैक बनाएँ"
       },
       "state": {
         "approval_pending": "स्वीकृति लंबित",
@@ -197,6 +334,11 @@
         },
         "title": "निगरानी सूची"
       }
+    }
+  },
+  "components": {
+    "confirmDialog": {
+      "cancel": "रद्द करें"
     }
   }
 }

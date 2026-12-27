@@ -13,6 +13,98 @@
           "system": "システム"
         }
       },
+      "chatPanel": {
+        "dismiss": "閉じる"
+      },
+      "color": {
+        "belly": "お腹",
+        "body_fur": "体 / 毛並み",
+        "body_outline": "体のアウトライン",
+        "chin_legs": "顎 / 脚",
+        "current_effect": "現在",
+        "customize_btn": "色をカスタマイズ",
+        "delete": "削除",
+        "ears_shadow": "耳 / 影",
+        "final": "final",
+        "hide_btn": "色を非表示",
+        "inner_ear": "耳の内側",
+        "manual": "手動",
+        "outlines": "アウトライン / 目",
+        "paws": "肉球",
+        "presets": "プリセット",
+        "prompt_name": "プリセット名",
+        "reset": "リセット",
+        "save_preset": "プリセットとして保存",
+        "shadows": "影",
+        "tummy_paws": "お腹 / 肉球"
+      },
+      "editor": {
+        "author": "作成者",
+        "author_placeholder": "あなたの名前",
+        "author_unknown": "不明",
+        "cancel": "キャンセル",
+        "clear": "クリア",
+        "create_success": "パック作成完了",
+        "create_title": "新しいパックを作成",
+        "desc_placeholder": "例: かわいいオレンジ色の猫、ピクセルロボット、ふかふかなウサギ…",
+        "description": "キャラクター説明",
+        "edit_title": "パックを編集",
+        "flip_x": "水平反転",
+        "missing": "不足: {{states}}",
+        "moods": "気分アニメーション",
+        "name": "名前 *",
+        "name_placeholder": "カスタム Mochi",
+        "optional": "オプション",
+        "optional_states": "ピークアニメーション",
+        "overwrite": "上書き",
+        "peek_hint": "ペットが画面端から顔を出すときに使用します。設定されていない場合はアイドル/考え中にフォールバックします。",
+        "required_states": "必須状態",
+        "save": "保存",
+        "save_as": "既存を上書きするか、新しいものとして保存しますか？",
+        "save_new": "新しいものとして保存",
+        "save_success": "パック保存完了",
+        "saving": "保存中…",
+        "select_file": "ファイルを選択",
+        "size_hint": "推奨: 128×128px SVG または Lottie JSON",
+        "use_same_as": "別の状態と同じアニメーションを使用"
+      },
+      "error": {
+        "panel_body": "チャットパネルで予期しないエラーが発生しました。セッションを失わずに再読み込みできます。",
+        "panel_retry": "パネルを再読み込み",
+        "panel_title": "何か問題が発生しました"
+      },
+      "errors": {
+        "apply_pack": "パック適用に失敗しました",
+        "create_sprite_pack": "スプライトパック作成に失敗しました",
+        "delete": "削除に失敗しました",
+        "export": "エクスポートに失敗しました",
+        "import": "インポートに失敗しました",
+        "import_file": "ファイルのインポートに失敗しました",
+        "invalid_file": "無効なファイル",
+        "load_pack_data": "パックデータの読み込みに失敗しました",
+        "load_pack_detail": "パック詳細の読み込みに失敗しました",
+        "load_packs": "パックの読み込みに失敗しました",
+        "save": "保存に失敗しました"
+      },
+      "gallery": {
+        "active": "アクティブ",
+        "apply": "適用",
+        "built_in": "組み込み",
+        "create_new": "SVG/Lottie パックを作成",
+        "custom": "カスタム",
+        "delete": "削除",
+        "delete_confirm": "外観パック「{{name}}」を削除しますか？ これは元に戻すことはできません。",
+        "edit": "編集",
+        "empty": "外観パックがありません",
+        "export": "エクスポート",
+        "export_success": "正常にエクスポートされました",
+        "import_bundle": "パックをインポート",
+        "import_success": "正常にインポートされました",
+        "loading": "読み込み中…",
+        "moods": "気分アニメーション",
+        "states": "状態アニメーション",
+        "title": "外観ギャラリー"
+      },
       "instances": {
         "blurb": "Mochi は1つのペットであり、すべての {{productName}} が独自に実行されます。その相手を選んでください — 現在接続されているインスタンスのみがリストされます。",
         "connecting": "接続中…",
@@ -92,9 +184,54 @@
         "scared": "怖い",
         "sleepy": "眠い"
       },
+      "petdex": {
+        "by_name": "名前またはリンク",
+        "cancel": "キャンセル",
+        "choose_file": "ファイルを選択…",
+        "failed": "そのペットをインポートできませんでした",
+        "fetch": "ペットを取得",
+        "fetching": "取得中…",
+        "imported_desc": "petdex.devからインポートされたペット ({{slug}})。",
+        "installed": "このマシンにすでにインストール済み",
+        "name_placeholder": "boba — またはpetdex.dev/pets/... リンク",
+        "network_note": "petdex.devからペットをダウンロードします。このマシンを離れるのは入力した名前だけです。",
+        "none_installed": "~/.codex/petsにペットが見つかりません。npx petdex install <name>でインストールしてください。",
+        "own_file": "ファイルをすでに持っている",
+        "own_file_hint": "代わりにディスクからスプライトシートを選択してください。petdexレイアウトを使用している場合、行は自動的にマップされます。",
+        "title": "Petdexからインポート",
+        "unavailable": "このビルドではPetdexインポートは利用できません"
+      },
       "pinned": {
         "empty_hint": "{{name}}にファイルをピン留めするよう依頼して、追跡したいファイルを指定してください",
         "unpin": "ピン留め解除"
+      },
+      "preset": {
+        "black": "黒",
+        "british_shorthair": "ブリティッシュショートヘア",
+        "calico": "三毛猫",
+        "orange_tabby": "オレンジトラ",
+        "ragdoll": "ラグドール",
+        "russian_blue": "ロシアンブルー",
+        "siamese": "シャム猫",
+        "tabby": "トラ猫",
+        "tuxedo": "タキシード",
+        "white": "白"
+      },
+      "sprite": {
+        "change_file": "ファイルを変更",
+        "dimensions": "（{{w}}×{{h}}px → {{cols}}列 × {{rows}}行）",
+        "edit_title": "スプライトパックを編集",
+        "fps": "FPS",
+        "frame_height": "フレーム高さ",
+        "frame_width": "フレーム幅",
+        "frames_short": "{{count}}f",
+        "offset_y": "Y オフセット",
+        "petdex_prefilled": "このシートはpetdex.devレイアウトと一致するため、下の行が自動でマップされました。各行を確認し、間違っていると思われる部分を変更してください。",
+        "preview": "ソース画像",
+        "row_n": "行{{n}}",
+        "rows": "行",
+        "select_file": "スプライトシートを選択",
+        "title": "スプライトパックを作成"
       },
       "state": {
         "approval_pending": "承認待機中",
@@ -190,6 +327,11 @@
         },
         "title": "ウォッチリスト"
       }
+    }
+  },
+  "components": {
+    "confirmDialog": {
+      "cancel": "キャンセル"
     }
   }
 }
