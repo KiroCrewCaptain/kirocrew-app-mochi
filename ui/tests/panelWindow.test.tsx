@@ -6,7 +6,7 @@ import { setLanguageOverride } from '../src/host/i18n'
 import { splitPath } from '../src/panel/PinnedRail'
 import type { WatchItem } from '../src/shared/watchlistTypes'
 import { answers, installHost, posts, refusal, removeHost, STORED } from './settingsHarness'
-import { resetStubSdk, stubAppEvent, stubChatStatus, stubCreateChat, stubRequestDelete } from './stubs/app-sdk'
+import { resetStubSdk, stubAppEvent, stubChatActivity, stubChatStatus, stubCreateChat, stubRequestDelete } from './stubs/app-sdk'
 
 const NOW = Date.now()
 const MIN = 60_000
@@ -125,6 +125,21 @@ describe('the title bar', () => {
     await publish('mochi:peeking', { peeking: false })
     await publish('mochi:mood', { args: ['neutral'] })
     expect(bar()).toBe('Tofu · Thinking')
+  })
+
+  it('says what the chat does before what the backend says', async () => {
+    await mount()
+    const chat = (now: Parameters<typeof stubChatActivity>[0]) => act(async () => stubChatActivity(now))
+    await chat('running')
+    expect(bar()).toBe('Mochi · Working')
+    await chat('approval')
+    expect(bar()).toBe('Mochi · Approval Pending')
+    await chat('question')
+    expect(bar()).toBe('Mochi · Needs your answer')
+    await chat('failed')
+    expect(bar()).toBe('Mochi · Error')
+    await chat('idle')
+    expect(bar()).toBe('Mochi · Idle')
   })
 
   it('closes the window', async () => {

@@ -13,6 +13,10 @@
           "system": "Система"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}} нужен ваш ответ, чтобы продолжить",
+        "bubble_needs_approval_bare": "{{pet}} нужно ваше одобрение, чтобы продолжить"
+      },
       "chatPanel": {
         "dismiss": "Убрать",
         "pinned_files": "Закреплённые файлы",
@@ -488,6 +492,9 @@
     "mcp_servers": "MCP-серверы"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "Нужен ваш ответ"
+    },
     "connectionsPage": {
       "not_verified_help": "Токен {{provider}} хранит Kiro CLI, поэтому {{productName}} не может его проверить. Если агент может использовать {{provider}}, всё работает. Если нет, авторизуй его."
     },

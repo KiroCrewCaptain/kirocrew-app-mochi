@@ -13,6 +13,10 @@
           "system": "시스템"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}}이(가) 계속하려면 답변이 필요합니다",
+        "bubble_needs_approval_bare": "{{pet}}이(가) 계속하려면 승인이 필요합니다"
+      },
       "chatPanel": {
         "dismiss": "닫기",
         "pinned_files": "고정된 파일",
@@ -467,6 +471,9 @@
     "mcp_servers": "MCP 서버"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "답변이 필요합니다"
+    },
     "connectionsPage": {
       "not_verified_help": "{{provider}} 토큰은 Kiro CLI가 가지고 있으므로 {{productName}}은(는) 확인할 수 없습니다. 에이전트가 {{provider}}을(를) 쓸 수 있으면 작동하는 것입니다. 쓸 수 없으면 인증하세요."
     },

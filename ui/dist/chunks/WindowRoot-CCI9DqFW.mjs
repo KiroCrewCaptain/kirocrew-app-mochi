@@ -1,4 +1,4 @@
-import { E as getSettings, F as setTransport, M as updateSettings, P as appFetch, a as isBuiltinPack, d as currentLocale, f as i18nT, i as builtinPackMetas, o as resolveActivePackId, p as setLanguageOverride, r as builtinPackDetail } from "./builtinPacks-mM3HCszt.mjs";
+import { E as getSettings, F as setTransport, M as updateSettings, P as appFetch, a as isBuiltinPack, d as currentLocale, f as i18nT, i as builtinPackMetas, o as resolveActivePackId, p as setLanguageOverride, r as builtinPackDetail } from "./builtinPacks-B2ZUraAb.mjs";
 import { useAppApi, useAppEvents, useLanguageGeneration } from "@kirocrew/app-sdk";
 import { Fragment, useEffect, useState } from "react";
 import { X } from "lucide-react";

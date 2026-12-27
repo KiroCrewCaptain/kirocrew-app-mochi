@@ -13,6 +13,10 @@
           "system": "システム"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}}は続行のための回答を待っています",
+        "bubble_needs_approval_bare": "{{pet}}は続行の承認を待っています"
+      },
       "chatPanel": {
         "dismiss": "閉じる",
         "pinned_files": "ピン留めファイル",
@@ -467,6 +471,9 @@
     "mcp_servers": "MCP サーバー"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "回答が必要です"
+    },
     "connectionsPage": {
       "not_verified_help": "{{provider}} のトークンは Kiro CLI が持っているため、{{productName}} は確認できません。エージェントが {{provider}} を使えれば動作しています。使えなければ承認してください。"
     },

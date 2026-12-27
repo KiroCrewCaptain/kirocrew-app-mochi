@@ -1,25 +1,38 @@
-/** What the pet is doing and how it feels, as Mochi's backend says. */
+/**
+ * What the pet is doing and how it feels: what the chat does first, else what
+ * Mochi's backend says. A walk is drawn over both by the widget.
+ */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppEvents } from '@kirocrew/app-sdk'
 import type { PetMood } from '../animationResolver'
 import { getPetState, type PetState } from '../api'
+import type { ChatState } from '../chatState'
 
 /** A state is shown at least this long, so that it can be seen. */
 const MIN_SHOWN_MS = 2000
 const MOOD_MS = 3000
-const PASSING_MOODS: ReadonlySet<string> = new Set(['happy', 'scared', 'curious'])
+export const PASSING_MOODS: ReadonlySet<string> = new Set(['happy', 'scared', 'curious'])
+
+/** A chat that waits for an answer has no face of its own: its turn does no work. */
+const CHAT_FACE: Partial<Record<ChatState, PetState>> = { running: 'working', approval: 'working', error: 'error' }
 
 const firstArg = (data: unknown): string => {
   const args = (data as { args?: unknown } | null)?.args
   return Array.isArray(args) && typeof args[0] === 'string' ? args[0] : ''
 }
 
-export function usePetState(change: (apply: () => void, from: PetState, to: PetState) => void) {
+export function usePetState(chat: ChatState, change: (apply: () => void, from: PetState, to: PetState) => void) {
   const [state, setState] = useState<PetState>('idle')
   const [mood, setMood] = useState<PetMood>('neutral')
   const shown = useRef(state)
   shown.current = state
-  const latest = useRef({ state: '', mood: '' })
+  const latest = useRef({ state: 'idle' as PetState, mood: '' })
+  const chatFace = CHAT_FACE[chat]
+  const face = useRef(chatFace)
+  /** Awake although the backend still says `offline`, until it says something else. */
+  const woken = useRef(false)
+  /** What is on screen, or waits to be. */
+  const aimed = useRef(state)
   const holdUntil = useRef(0)
   const waiting = useRef<ReturnType<typeof setTimeout>>(undefined)
   const moodTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -29,10 +42,11 @@ export function usePetState(change: (apply: () => void, from: PetState, to: PetS
   /** A mood that lasts ends when the person or the work moves the pet on. */
   const endLastingMood = useCallback(() => setMood((m) => (PASSING_MOODS.has(m) ? m : 'neutral')), [])
 
-  const noteState = useCallback((next: PetState) => {
-    if (!next || latest.current.state === next) return
-    latest.current.state = next
-    if (next === 'thinking' || next === 'walking') endLastingMood()
+  const aim = useCallback(() => {
+    const { state: said } = latest.current
+    const next = face.current ?? (woken.current && said === 'offline' ? 'idle' : said)
+    if (aimed.current === next) return
+    aimed.current = next
     const show = () => {
       changeRef.current(() => setState(next), shown.current, next)
       if (next !== 'idle' && next !== 'walking') holdUntil.current = Date.now() + MIN_SHOWN_MS
@@ -41,7 +55,25 @@ export function usePetState(change: (apply: () => void, from: PetState, to: PetS
     const wait = holdUntil.current - Date.now()
     if (wait <= 0) show()
     else waiting.current = setTimeout(show, wait)
-  }, [endLastingMood])
+  }, [])
+
+  const noteState = useCallback((next: PetState) => {
+    if (!next || latest.current.state === next) return
+    latest.current.state = next
+    woken.current = false
+    if (next === 'thinking' || next === 'walking') endLastingMood()
+    aim()
+  }, [aim, endLastingMood])
+
+  useEffect(() => {
+    face.current = chatFace
+    if (chatFace) {
+      // A turn wakes the pet, and it stays awake afterwards.
+      endLastingMood()
+      woken.current = true
+    }
+    aim()
+  }, [chatFace, aim, endLastingMood])
 
   const noteMood = useCallback((next: string) => {
     latest.current.mood = next
@@ -69,8 +101,9 @@ export function usePetState(change: (apply: () => void, from: PetState, to: PetS
   /** Picked up while it slept, it wakes. */
   const wake = useCallback(() => {
     endLastingMood()
-    setState((s) => (s === 'offline' ? 'idle' : s))
-  }, [endLastingMood])
+    woken.current = true
+    aim()
+  }, [aim, endLastingMood])
 
   return { state, mood, reread, wake }
 }

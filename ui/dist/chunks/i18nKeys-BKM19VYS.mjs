@@ -1,4 +1,4 @@
-import { f as i18nT } from "./builtinPacks-mM3HCszt.mjs";
+import { f as i18nT } from "./builtinPacks-B2ZUraAb.mjs";
 // src/i18nKeys.ts
 /**
 * Full literal translation keys for Mochi's runtime discriminants.

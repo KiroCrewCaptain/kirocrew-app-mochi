@@ -13,6 +13,10 @@
           "system": "系统"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}} 需要你回答才能继续",
+        "bubble_needs_approval_bare": "{{pet}} 需要你批准才能继续"
+      },
       "chatPanel": {
         "dismiss": "忽略",
         "pinned_files": "已置顶文件",
@@ -467,6 +471,9 @@
     "mcp_servers": "MCP 服务器"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "需要你回答"
+    },
     "connectionsPage": {
       "not_verified_help": "{{provider}} 令牌由 Kiro CLI 持有，所以 {{productName}} 无法检查。如果代理可以使用 {{provider}}，就是正常的。否则，请授权。"
     },

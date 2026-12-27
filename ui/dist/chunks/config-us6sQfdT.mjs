@@ -1,4 +1,4 @@
-import { d as currentLocale, f as i18nT } from "./builtinPacks-mM3HCszt.mjs";
+import { d as currentLocale, f as i18nT } from "./builtinPacks-B2ZUraAb.mjs";
 // src/shared/statsFormatters.ts
 /**
 * The active UI locale as a BCP-47 tag.

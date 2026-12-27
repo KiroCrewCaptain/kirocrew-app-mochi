@@ -158,8 +158,9 @@ What a later release that moves the windows here needs:
    manifest does not declare it, because the built-in called `/api/chat/slots`
    itself, so adoption refuses it today as a wider grant. That is to be settled in
    Kiro Crew first. Deleting also needs level 121.
-5. App Kit level 124 (kirodotdev/KiroCrew#60693), where `useAppEvents` first
-   delivers this app's own events to its windows: below it the pet neither walks when
+5. App Kit level 125 (kirodotdev/KiroCrew#60778), where `useChatActivity` tells the
+   windows what the chat does. It includes level 124 (#60693), where `useAppEvents`
+   first delivers this app's own events to them: below it the pet neither walks when
    Mochi asks nor says anything. It includes level 8, for `platformAccelerators`
    (the per-platform defaults `CommandOrControl+Shift+M/H/X` on macOS,
    `Alt+Shift+M/H/X` elsewhere), and level 7 for `displays` and `gutter` (App Kit §35, "Levelling";
@@ -289,6 +290,8 @@ timings.
 | The menu: Hide, and its shortcut (`mochi-pet:hide-all`) | the page draws nothing and closes `panel`, and opens it again if it was open |
 | A double click: opens the chat panel, or closes it | `open("panel")`, `close("panel")` |
 | The presence beat every 30 seconds, from each display's copy | the same, from the copy that has the pet |
+| What Mochi's chat does, heard on the dashboard's socket and told to the backend (`POST /pet-event`) | `useChatActivity("mochi")` (level 125), read by each window itself (`chatState.ts`); nothing is sent |
+| The bubble "Mochi needs your approval to continue" | the same, and "Mochi needs your answer to continue" when the chat asks the person something |
 
 The manifest's `hide-all` shortcut must name `"window": "pet"`: the page hides and
 shows the pet when it hears it.
@@ -299,16 +302,31 @@ display. The pet starts once at the bottom right of the display the pointer is o
 After that it stays where it is left, on this computer and for each Crew the windows
 load from.
 
+What the pet shows, the first that applies:
+
+1. A walk. It is never cut short; what the chat does shows when it ends.
+2. The chat. A turn or a tool that waits for approval: at work. A turn that failed:
+   the error face for 3 seconds, as for an error of the backend, and only when the
+   turn was seen here, so an old failure does not show each time a window opens. A
+   question to the person has no face of its own, only the bubble.
+3. The state the backend sets: background work, its errors, asleep.
+
+A mood is drawn over the state, as before. A turn that starts ends a lasting mood
+(sleepy, busy) and wakes a sleeping pet.
+
+The bubble of a wait stays until the wait ends. Another bubble covers it only while
+that one is shown. A press opens the chat and puts it away on every display, also on
+one plugged in later; the next wait says it again.
+
+On a host below level 125, and until the manifest declares `chatLaunch`, the chat
+reads as idle, and the pet shows the rest.
+
 What no App Kit call gives the pet with the permissions Mochi has:
 
-- **What Mochi's chat does.** The built-in's page heard the chat's frames on the
-  dashboard's socket and told the backend (`POST /pet-event`), so the pet thought and
-  worked during a turn, showed an error, and said that a tool waits for approval. An
-  app's page hears only its own events. The pet still shows the states the backend
-  sets itself (background work, moods, walks), and `/pet-event` still takes the rest
-  from any window that can tell. `ctx.chat_slots.status` does not answer for this
-  chat: it needs `permissions.chatSlots` and takes only chats the app made. The bubble "Mochi needs your approval" is left out
-  with it; it never had buttons, only the text.
+- **The chat's messages.** The backend still takes `/pet-event`, but no window sends
+  it. So it does not hold back what Mochi says on its own while a turn runs, and
+  "Messages" and "Thinking" in Settings' Memories no longer grow. It also does not
+  know which tool waits, so the bubble does not name its purpose.
 - **The displays.** The page sees the one it is on, so that is the one Mochi's
   `query` lists, and a move to another display by its number walks on this one.
 - **The dashboard itself**, without a chat to open it on.
@@ -354,8 +372,8 @@ Differences a person can notice:
   A reset has two: Mochi's, then the dashboard's for the chat. On a no to the second
   the window says that everything else was cleared.
 - "Clear screen" is gone: the dashboard's chat keeps its transcript on screen.
-- The title bar shows what the backend knows. While a turn runs in the chat it stays
-  as it was (see "The pet window").
+- The title bar says what the chat does before what the backend says, in the same
+  order as the pet.
 - The window cannot be resized.
 - A change of the watch list or a pin that was not stored says so and changes
   nothing on screen, and a list that cannot be read is not shown as empty. The
@@ -368,7 +386,6 @@ key. The open window follows it; opened again, it shows `mochi`.
 
 What `ChatPanel` does not give:
 
-- **What the chat does** (a turn runs, a tool waits, an error).
 - **A link that opens a window of its own** ("Pop out to window", some file and
   picture links): the desktop app opens none for an app. Plain web links go to the
   browser.

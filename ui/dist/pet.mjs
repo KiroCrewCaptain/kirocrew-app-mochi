@@ -1,7 +1,7 @@
-import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-CZN7bg8p.mjs";
+import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-CCI9DqFW.mjs";
+import { a as CHAT, i as useChatState, n as MenuLine, r as MenuRow, t as Menu } from "./chunks/Menu-CXyko0JM.mjs";
 import { n as LottieRenderer, r as AnimationResolver, t as SpriteRenderer } from "./chunks/SpriteRenderer-DUc6O-ME.mjs";
-import { P as appFetch, S as getPetState, T as getQuietUntil, c as fmtDateFields, f as i18nT, n as DEFAULT_PET_NAME, o as resolveActivePackId, r as builtinPackDetail, s as resolvePetName, t as BUILTIN_MOCHI_ID } from "./chunks/builtinPacks-mM3HCszt.mjs";
-import { a as MenuRow, i as MenuLine, r as Menu, t as CHAT } from "./chunks/chat-DNr-e4Iq.mjs";
+import { P as appFetch, S as getPetState, T as getQuietUntil, c as fmtDateFields, f as i18nT, n as DEFAULT_PET_NAME, o as resolveActivePackId, r as builtinPackDetail, s as resolvePetName, t as BUILTIN_MOCHI_ID } from "./chunks/builtinPacks-B2ZUraAb.mjs";
 import { n as formatShortcut } from "./chunks/shortcut-lD9bXeqF.mjs";
 import { useAppEvents } from "@kirocrew/app-sdk";
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -138,7 +138,7 @@ function reportDisplay() {
 /** Hold back what is not critical for *minutes*; 0 ends it. */
 var setQuiet = (minutes) => post("/quiet", { minutes });
 // src/pet/PetBubble.tsx
-/** What the pet says: one bubble, above it or below, that a click puts away. */
+/** What the pet says: one bubble, above it or below. */
 var FADE_MS$1 = 300;
 var SHOWN_MS = 6e3;
 function useBubble() {
@@ -168,6 +168,28 @@ function useBubble() {
 		dismiss
 	};
 }
+/**
+* The bubble of a wait: it stays until the wait ends, or until it was read, on this
+* display or another. *read* is the wait another copy already put away.
+*/
+function useWaitBubble(chat) {
+	const wait = chat === "approval" || chat === "question" ? chat : null;
+	const [read, setRead] = useState(null);
+	const before = useRef(wait);
+	useEffect(() => {
+		const ended = before.current;
+		before.current = wait;
+		if (ended && ended !== wait) setRead((r) => r === ended ? null : r);
+	}, [wait]);
+	return {
+		wait: wait === read ? null : wait,
+		read,
+		noteRead: setRead
+	};
+}
+function waitText(wait, pet) {
+	return wait === "approval" ? i18nT("apps.mochi.approval.bubble_needs_approval_bare", { pet }) : i18nT("apps.mochi.approval.bubble_needs_answer", { pet });
+}
 var MAX_WIDTH = 240;
 /** Kept free at the sides of the display. */
 var MARGIN = 12;
@@ -180,7 +202,7 @@ var COLORS = {
 	shadow: "rgba(0,0,0,0.45)"
 };
 /** *pet* is where the pet is drawn. *onBox* hears the box the bubble takes. */
-function PetBubble({ bubble, pet, onDismiss, onBox }) {
+function PetBubble({ bubble, pet, label, onPress, onBox }) {
 	const ref = useRef(null);
 	const [size, setSize] = useState({
 		width: MAX_WIDTH,
@@ -231,12 +253,12 @@ function PetBubble({ bubble, pet, onDismiss, onBox }) {
 		ref,
 		role: "button",
 		tabIndex: 0,
-		"aria-label": i18nT("apps.mochi.petWidget.dismiss_bubble"),
-		onClick: onDismiss,
+		"aria-label": label,
+		onClick: onPress,
 		onKeyDown: (e) => {
 			if (e.key === "Enter" || e.key === " ") {
 				e.preventDefault();
-				onDismiss();
+				onPress();
 			}
 		},
 		style: {
@@ -310,6 +332,10 @@ function useHidden(bridge) {
 			reopenPanel: reopenPanel.current
 		});
 	}, [bridge]);
+	const toggleChat = useCallback(() => {
+		if (panelOpen.current) bridge.close(PANEL);
+		else bridge.open(PANEL);
+	}, [bridge]);
 	useEffect(() => {
 		let asked = false;
 		const offs = [
@@ -319,6 +345,7 @@ function useHidden(bridge) {
 			}),
 			bridge.onShortcut((id) => {
 				if (id === "hide-all") toggle();
+				else if (id === "toggle-window") toggleChat();
 			}),
 			bridge.onWindowChange?.((id, open) => {
 				if (id === "panel") panelOpen.current = open;
@@ -337,14 +364,15 @@ function useHidden(bridge) {
 		return () => {
 			for (const off of offs) off?.();
 		};
-	}, [bridge, toggle]);
+	}, [
+		bridge,
+		toggle,
+		toggleChat
+	]);
 	return {
 		hidden,
 		toggle,
-		toggleChat: useCallback(() => {
-			if (panelOpen.current) bridge.close(PANEL);
-			else bridge.open(PANEL);
-		}, [bridge])
+		toggleChat
 	};
 }
 var PRESENCE_MS = 3e4;
@@ -615,7 +643,10 @@ function useLook(change) {
 	};
 }
 // src/pet/usePetState.ts
-/** What the pet is doing and how it feels, as Mochi's backend says. */
+/**
+* What the pet is doing and how it feels: what the chat does first, else what
+* Mochi's backend says. A walk is drawn over both by the widget.
+*/
 /** A state is shown at least this long, so that it can be seen. */
 var MIN_SHOWN_MS = 2e3;
 var MOOD_MS = 3e3;
@@ -624,19 +655,31 @@ var PASSING_MOODS = /* @__PURE__ */ new Set([
 	"scared",
 	"curious"
 ]);
+/** A chat that waits for an answer has no face of its own: its turn does no work. */
+var CHAT_FACE = {
+	running: "working",
+	approval: "working",
+	error: "error"
+};
 var firstArg = (data) => {
 	const args = data?.args;
 	return Array.isArray(args) && typeof args[0] === "string" ? args[0] : "";
 };
-function usePetState(change) {
+function usePetState(chat, change) {
 	const [state, setState] = useState("idle");
 	const [mood, setMood] = useState("neutral");
 	const shown = useRef(state);
 	shown.current = state;
 	const latest = useRef({
-		state: "",
+		state: "idle",
 		mood: ""
 	});
+	const chatFace = CHAT_FACE[chat];
+	const face = useRef(chatFace);
+	/** Awake although the backend still says `offline`, until it says something else. */
+	const woken = useRef(false);
+	/** What is on screen, or waits to be. */
+	const aimed = useRef(state);
 	const holdUntil = useRef(0);
 	const waiting = useRef(void 0);
 	const moodTimer = useRef(void 0);
@@ -644,10 +687,11 @@ function usePetState(change) {
 	changeRef.current = change;
 	/** A mood that lasts ends when the person or the work moves the pet on. */
 	const endLastingMood = useCallback(() => setMood((m) => PASSING_MOODS.has(m) ? m : "neutral"), []);
-	const noteState = useCallback((next) => {
-		if (!next || latest.current.state === next) return;
-		latest.current.state = next;
-		if (next === "thinking" || next === "walking") endLastingMood();
+	const aim = useCallback(() => {
+		const { state: said } = latest.current;
+		const next = face.current ?? (woken.current && said === "offline" ? "idle" : said);
+		if (aimed.current === next) return;
+		aimed.current = next;
 		const show = () => {
 			changeRef.current(() => setState(next), shown.current, next);
 			if (next !== "idle" && next !== "walking") holdUntil.current = Date.now() + MIN_SHOWN_MS;
@@ -656,7 +700,26 @@ function usePetState(change) {
 		const wait = holdUntil.current - Date.now();
 		if (wait <= 0) show();
 		else waiting.current = setTimeout(show, wait);
-	}, [endLastingMood]);
+	}, []);
+	const noteState = useCallback((next) => {
+		if (!next || latest.current.state === next) return;
+		latest.current.state = next;
+		woken.current = false;
+		if (next === "thinking" || next === "walking") endLastingMood();
+		aim();
+	}, [aim, endLastingMood]);
+	useEffect(() => {
+		face.current = chatFace;
+		if (chatFace) {
+			endLastingMood();
+			woken.current = true;
+		}
+		aim();
+	}, [
+		chatFace,
+		aim,
+		endLastingMood
+	]);
 	const noteMood = useCallback((next) => {
 		latest.current.mood = next;
 		clearTimeout(moodTimer.current);
@@ -682,8 +745,9 @@ function usePetState(change) {
 		reread,
 		wake: useCallback(() => {
 			endLastingMood();
-			setState((s) => s === "offline" ? "idle" : s);
-		}, [endLastingMood])
+			woken.current = true;
+			aim();
+		}, [aim, endLastingMood])
 	};
 }
 // src/pet/useWalking.ts
@@ -829,12 +893,14 @@ function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }) {
 		}, FADE_MS);
 	}, []);
 	const { name, look, reread: rereadLook } = useLook(fade);
-	const { state, mood, reread: rereadState, wake } = usePetState((apply, from, to) => {
+	const chat = useChatState();
+	const { state, mood, reread: rereadState, wake } = usePetState(chat, (apply, from, to) => {
 		const art = (s) => (edge ? look.art.resolvePeek(s) : look.art.resolve(s, mood)).uri;
 		if (art(from) === art(to)) apply();
 		else fade(apply);
 	});
 	const { bubble, say, dismiss } = useBubble();
+	const { wait, read, noteRead } = useWaitBubble(chat);
 	const [bubbleBox, setBubbleBox] = useState(null);
 	const [menu, setMenu] = useState(null);
 	const closeMenu = useCallback(() => setMenu(null), []);
@@ -912,8 +978,16 @@ function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }) {
 		if (typeof said?.summary === "string" && said.summary) say(said.summary, said.sticky === true);
 	});
 	useEffect(() => bridge.onMessage?.((_from, message) => {
-		if (message?.petBubbleRead === true) dismiss();
-	}), [bridge, dismiss]);
+		const said = message;
+		if (said?.petBubbleRead === true) dismiss();
+		if (said?.petWaitRead === "approval" || said?.petWaitRead === "question") noteRead(said.petWaitRead);
+		if (said?.petAsksHidden === true && read) bridge.broadcast?.({ petWaitRead: read });
+	}), [
+		bridge,
+		dismiss,
+		noteRead,
+		read
+	]);
 	const readBubble = () => {
 		dismiss();
 		bridge.broadcast?.({ petBubbleRead: true });
@@ -950,6 +1024,12 @@ function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }) {
 		wake();
 		onChat();
 	};
+	/** Its answer is given in the chat. */
+	const answerWait = () => {
+		noteRead(wait);
+		bridge.broadcast?.({ petWaitRead: wait });
+		bridge.open(PANEL);
+	};
 	const doing = gait ? "walking" : state;
 	const source = edge && !gait ? look.art.resolvePeek(doing) : look.art.resolve(doing, gait ? "neutral" : mood);
 	const left = gait ? gait.left : edge ? edge === "right" : pos.x > window.innerWidth / 2;
@@ -959,15 +1039,27 @@ function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }) {
 		gait?.tilt ? `rotate(${gait.tilt}deg)` : ""
 	].filter(Boolean).join(" ");
 	return /* @__PURE__ */ jsxs(Fragment$1, { children: [
-		bubble && /* @__PURE__ */ jsx(PetBubble, {
+		bubble ? /* @__PURE__ */ jsx(PetBubble, {
 			bubble,
 			pet: {
 				x: petX,
 				y: pos.y
 			},
-			onDismiss: readBubble,
+			label: i18nT("apps.mochi.petWidget.dismiss_bubble"),
+			onPress: readBubble,
 			onBox: setBubbleBox
-		}),
+		}, "said") : wait && /* @__PURE__ */ jsx(PetBubble, {
+			bubble: {
+				text: waitText(wait, name),
+				fading: false
+			},
+			pet: {
+				x: petX,
+				y: pos.y
+			},
+			onPress: answerWait,
+			onBox: setBubbleBox
+		}, wait),
 		/* @__PURE__ */ jsx("div", {
 			role: "button",
 			tabIndex: 0,

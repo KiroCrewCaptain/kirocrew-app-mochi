@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppEvents } from '@kirocrew/app-sdk'
 import type { AnimationSource } from '../animationResolver'
+import { useChatState } from '../chatState'
 import type { DesktopWindowBox, DesktopWindowBridge } from '../desktop/types'
 import { LottieRenderer } from '../host/LottieRenderer'
 import { SpriteRenderer } from '../host/SpriteRenderer'
@@ -13,11 +14,11 @@ import { i18nT } from '../host/i18n'
 import type { SpriteConfig } from '../shared/appearanceTypes'
 import { edgeAt, PET_SIZE, planMove, savedPosition, savePosition, settle, type Edge, type MoveAction, type Point } from './geometry'
 import { reportDisplay, reportPeeking } from './petApi'
-import { PetBubble, useBubble } from './PetBubble'
+import { PetBubble, useBubble, useWaitBubble, waitText } from './PetBubble'
 import { PetMenu } from './PetMenu'
 import { useDrag } from './useDrag'
 import { useLook } from './useLook'
-import type { Arrival } from './useOverlay'
+import { PANEL, type Arrival } from './useOverlay'
 import { usePetState } from './usePetState'
 import { useWalking } from './useWalking'
 
@@ -74,13 +75,15 @@ export function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }: {
   }, [])
 
   const { name, look, reread: rereadLook } = useLook(fade)
-  const { state, mood, reread: rereadState, wake } = usePetState((apply, from, to) => {
+  const chat = useChatState()
+  const { state, mood, reread: rereadState, wake } = usePetState(chat, (apply, from, to) => {
     const art = (s: typeof from) => (edge ? look.art.resolvePeek(s) : look.art.resolve(s, mood)).uri
     if (art(from) === art(to)) apply()
     else fade(apply)
   })
 
   const { bubble, say, dismiss } = useBubble()
+  const { wait, read, noteRead } = useWaitBubble(chat)
   const [bubbleBox, setBubbleBox] = useState<DesktopWindowBox | null>(null)
   const [menu, setMenu] = useState<Point | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
@@ -148,8 +151,12 @@ export function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }: {
 
   // Put away on one display, a bubble is gone on all.
   useEffect(() => bridge.onMessage?.((_from, message) => {
-    if ((message as { petBubbleRead?: unknown } | null)?.petBubbleRead === true) dismiss()
-  }), [bridge, dismiss])
+    const said = message as { petBubbleRead?: unknown; petWaitRead?: unknown; petAsksHidden?: unknown } | null
+    if (said?.petBubbleRead === true) dismiss()
+    if (said?.petWaitRead === 'approval' || said?.petWaitRead === 'question') noteRead(said.petWaitRead)
+    // A copy that opened later has not heard it.
+    if (said?.petAsksHidden === true && read) bridge.broadcast?.({ petWaitRead: read })
+  }), [bridge, dismiss, noteRead, read])
   const readBubble = () => {
     dismiss()
     bridge.broadcast?.({ petBubbleRead: true })
@@ -174,6 +181,12 @@ export function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }: {
     wake()
     onChat()
   }
+  /** Its answer is given in the chat. */
+  const answerWait = () => {
+    noteRead(wait)
+    bridge.broadcast?.({ petWaitRead: wait })
+    bridge.open(PANEL)
+  }
   const doing = gait ? 'walking' : state
   const source = edge && !gait ? look.art.resolvePeek(doing) : look.art.resolve(doing, gait ? 'neutral' : mood)
   // It faces the middle of the display, unless it walks or looks out from a side.
@@ -187,7 +200,9 @@ export function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }: {
 
   return (
     <>
-      {bubble && <PetBubble bubble={bubble} pet={{ x: petX, y: pos.y }} onDismiss={readBubble} onBox={setBubbleBox} />}
+      {bubble
+        ? <PetBubble key="said" bubble={bubble} pet={{ x: petX, y: pos.y }} label={i18nT('apps.mochi.petWidget.dismiss_bubble')} onPress={readBubble} onBox={setBubbleBox} />
+        : wait && <PetBubble key={wait} bubble={{ text: waitText(wait, name), fading: false }} pet={{ x: petX, y: pos.y }} onPress={answerWait} onBox={setBubbleBox} />}
       <div
         role="button"
         tabIndex={0}

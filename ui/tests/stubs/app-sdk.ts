@@ -11,10 +11,10 @@
  * the page through the same transport the dashboard hands it.
  */
 
-import { createElement, useEffect, useRef } from 'react'
+import { createElement, useEffect, useRef, useSyncExternalStore } from 'react'
 import { vi } from 'vitest'
 import type { KeyboardEvent } from 'react'
-import type { AppApi, ChatLaunchOptions, ChatPanelStatus, DateOptions, NumberOptions } from '@kirocrew/app-sdk'
+import type { AppApi, ChatLaunchOptions, ChatActivity, ChatPanelStatus, DateOptions, NumberOptions } from '@kirocrew/app-sdk'
 
 let locale = 'en'
 
@@ -26,6 +26,23 @@ export function stubLocale(next: string): void {
 export const stubOpenChat = vi.fn<(opts?: ChatLaunchOptions) => void>()
 export const stubCreateChat = vi.fn<(opts: { slotKey: string; agent: string }) => Promise<string>>()
 export const stubRequestDelete = vi.fn<(opts: { slotKey: string }) => Promise<'deleted' | 'kept'>>()
+
+let activity: ChatActivity = 'idle'
+const activityReaders = new Set<() => void>()
+
+/** What the dashboard's session list says of the app's chat. */
+export function stubChatActivity(next: ChatActivity): void {
+  activity = next
+  for (const read of [...activityReaders]) read()
+}
+
+export function useChatActivity(slotKey: string): ChatActivity {
+  const now = useSyncExternalStore((read) => {
+    activityReaders.add(read)
+    return () => { activityReaders.delete(read) }
+  }, () => activity)
+  return slotKey === 'mochi' ? now : 'idle'
+}
 
 let chatStatus: ((status: ChatPanelStatus) => void) | undefined
 
@@ -50,6 +67,7 @@ export function ChatPanel({ slotKey, conversationOnly, onStatus }: {
 
 export function resetStubSdk(): void {
   locale = 'en'
+  activity = 'idle'
   stubOpenChat.mockReset()
   stubCreateChat.mockReset().mockResolvedValue('mochi')
   stubRequestDelete.mockReset().mockResolvedValue('deleted')

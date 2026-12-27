@@ -1,7 +1,51 @@
 import { n as ESCAPE_PRIORITY, r as useEscapeLayer, t as useMenuKeyboard } from "./useMenuKeyboard-SqM8O9z5.mjs";
+import * as sdk from "@kirocrew/app-sdk";
 import { useChatLauncher } from "@kirocrew/app-sdk";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
+// src/panel/chat.ts
+/** Mochi's chat: one of the person's own, kept under one key, that Mochi's agent answers. */
+var CHAT = "mochi";
+var AGENT = "mochi";
+/** What the App Kit lets this app do to that chat besides showing it. */
+function useChatActions() {
+	const { createChat, requestDelete } = useChatLauncher();
+	return {
+		open: useCallback(async () => {
+			if (!createChat) throw new Error("this Kiro Crew cannot open the chat");
+			await createChat({
+				slotKey: CHAT,
+				agent: AGENT
+			});
+		}, [createChat]),
+		remove: useCallback(async () => {
+			if (!requestDelete) throw new Error("this Kiro Crew cannot delete the chat");
+			return requestDelete({ slotKey: CHAT });
+		}, [requestDelete])
+	};
+}
+// src/chatState.ts
+/** What Mochi's chat does, for the pet and the chat window alike. */
+/** An error passes after this long, as one the backend sets does. */
+var ERROR_MS = 3e3;
+var useActivity = "useChatActivity" in sdk ? sdk.useChatActivity : () => "idle";
+function useChatState() {
+	const activity = useActivity(CHAT);
+	const [state, setState] = useState("idle");
+	const sawTurn = useRef(false);
+	useEffect(() => {
+		if (activity !== "failed") {
+			if (activity !== "idle") sawTurn.current = true;
+			setState(activity);
+			return;
+		}
+		setState(sawTurn.current ? "error" : "idle");
+		sawTurn.current = false;
+		const timer = setTimeout(() => setState("idle"), ERROR_MS);
+		return () => clearTimeout(timer);
+	}, [activity]);
+	return state;
+}
 // src/Menu.tsx
 /** A menu at the pointer, or under a button. */
 function MenuRow({ label, Icon, shortcut, danger = false, onPick }) {
@@ -127,25 +171,4 @@ function Menu({ at, onClose, children }) {
 		children
 	});
 }
-// src/panel/chat.ts
-/** Mochi's chat: one of the person's own, kept under one key, that Mochi's agent answers. */
-var CHAT = "mochi";
-var AGENT = "mochi";
-/** What the App Kit lets this app do to that chat besides showing it. */
-function useChatActions() {
-	const { createChat, requestDelete } = useChatLauncher();
-	return {
-		open: useCallback(async () => {
-			if (!createChat) throw new Error("this Kiro Crew cannot open the chat");
-			await createChat({
-				slotKey: CHAT,
-				agent: AGENT
-			});
-		}, [createChat]),
-		remove: useCallback(async () => {
-			if (!requestDelete) throw new Error("this Kiro Crew cannot delete the chat");
-			return requestDelete({ slotKey: CHAT });
-		}, [requestDelete])
-	};
-}
-export { MenuRow as a, MenuLine as i, useChatActions as n, Menu as r, CHAT as t };
+export { CHAT as a, useChatState as i, MenuLine as n, useChatActions as o, MenuRow as r, Menu as t };

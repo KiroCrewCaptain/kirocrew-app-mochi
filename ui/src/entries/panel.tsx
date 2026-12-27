@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAppEvents } from '@kirocrew/app-sdk'
 import { Ellipsis, LayoutDashboard, Palette, RotateCcw, Settings, Trash2, X } from 'lucide-react'
 import { getPetState } from '../api'
+import { useChatState, type ChatState } from '../chatState'
 import { DEFAULT_PET_NAME, resolvePetName } from '../builtinPacks'
 import { desktopBridge, onChange } from '../desktop/bridge'
 import { WindowRoot } from '../desktop/WindowRoot'
@@ -41,8 +42,20 @@ function usePetName(): string {
   return name
 }
 
+/** The chat's own state comes before the backend's, as on the pet. */
+function chatWord(chat: ChatState): string | null {
+  switch (chat) {
+    case 'running': return stateLabel('working')
+    case 'approval': return stateLabel('approval_pending')
+    case 'question': return i18nT('pages.chatSidebar.needs_your_answer')
+    case 'error': return stateLabel('error')
+    default: return null
+  }
+}
+
 /** What the pet does and how it feels, in words. */
 function usePetWords(): () => string {
+  const chat = useChatState()
   const [pet, setPet] = useState({ state: 'offline', mood: 'neutral', peeking: false })
   useEffect(() => {
     let alive = true
@@ -56,7 +69,7 @@ function usePetWords(): () => string {
   return () => {
     const { state, mood, peeking } = pet
     const shown = peeking && state === 'idle' ? 'peeking' : peeking && state === 'thinking' ? 'peekThinking' : state
-    return ` \u00b7 ${stateLabel(shown)}${mood === 'neutral' ? '' : ` \u00b7 ${moodLabel(mood)}`}`
+    return ` \u00b7 ${chatWord(chat) ?? stateLabel(shown)}${mood === 'neutral' ? '' : ` \u00b7 ${moodLabel(mood)}`}`
   }
 }
 

@@ -1,10 +1,10 @@
-import { C as getPinned, N as updateWatchlist, O as getWatchlist, P as appFetch, S as getPetState, c as fmtDateFields, f as i18nT, h as clearFinishedWatches, j as unpinFile, k as markPinnedSeen, n as DEFAULT_PET_NAME, s as resolvePetName } from "./chunks/builtinPacks-mM3HCszt.mjs";
-import { a as getMochiConfig, d as desktopBridge, f as onChange, n as WindowRoot, u as announceChange } from "./chunks/WindowRoot-CZN7bg8p.mjs";
-import { a as watchKindLabel, i as stateLabel, n as moodLabel, o as watchPriorityLabel, s as watchStatusLabel } from "./chunks/i18nKeys-DU0LQNA8.mjs";
-import { a as MenuRow, i as MenuLine, n as useChatActions, r as Menu, t as CHAT } from "./chunks/chat-DNr-e4Iq.mjs";
+import { C as getPinned, N as updateWatchlist, O as getWatchlist, P as appFetch, S as getPetState, c as fmtDateFields, f as i18nT, h as clearFinishedWatches, j as unpinFile, k as markPinnedSeen, n as DEFAULT_PET_NAME, s as resolvePetName } from "./chunks/builtinPacks-B2ZUraAb.mjs";
+import { a as CHAT, i as useChatState, n as MenuLine, o as useChatActions, r as MenuRow, t as Menu } from "./chunks/Menu-CXyko0JM.mjs";
+import { a as getMochiConfig, d as desktopBridge, f as onChange, n as WindowRoot, u as announceChange } from "./chunks/WindowRoot-CCI9DqFW.mjs";
+import { a as watchKindLabel, i as stateLabel, n as moodLabel, o as watchPriorityLabel, s as watchStatusLabel } from "./chunks/i18nKeys-BKM19VYS.mjs";
 import { t as useDialogFocusTrap } from "./chunks/useDialogFocusTrap-BV1_xjkp.mjs";
 import { n as ESCAPE_PRIORITY, r as useEscapeLayer } from "./chunks/useMenuKeyboard-SqM8O9z5.mjs";
-import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-DiG-cmjv.mjs";
+import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-CZ6BIGsu.mjs";
 import { ChatPanel, useAppEvents } from "@kirocrew/app-sdk";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, Ellipsis, Eye, File, LayoutDashboard, Palette, Pin, PinOff, RotateCcw, Settings, Trash2, X } from "lucide-react";
@@ -1198,8 +1198,19 @@ function usePetName() {
 	}, []);
 	return name;
 }
+/** The chat's own state comes before the backend's, as on the pet. */
+function chatWord(chat) {
+	switch (chat) {
+		case "running": return stateLabel("working");
+		case "approval": return stateLabel("approval_pending");
+		case "question": return i18nT("pages.chatSidebar.needs_your_answer");
+		case "error": return stateLabel("error");
+		default: return null;
+	}
+}
 /** What the pet does and how it feels, in words. */
 function usePetWords() {
+	const chat = useChatState();
 	const [pet, setPet] = useState({
 		state: "offline",
 		mood: "neutral",
@@ -1235,7 +1246,8 @@ function usePetWords() {
 	})));
 	return () => {
 		const { state, mood, peeking } = pet;
-		return ` \u00b7 ${stateLabel(peeking && state === "idle" ? "peeking" : peeking && state === "thinking" ? "peekThinking" : state)}${mood === "neutral" ? "" : ` \u00b7 ${moodLabel(mood)}`}`;
+		const shown = peeking && state === "idle" ? "peeking" : peeking && state === "thinking" ? "peekThinking" : state;
+		return ` \u00b7 ${chatWord(chat) ?? stateLabel(shown)}${mood === "neutral" ? "" : ` \u00b7 ${moodLabel(mood)}`}`;
 	};
 }
 function PanelWindow() {

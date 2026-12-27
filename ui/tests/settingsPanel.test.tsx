@@ -244,7 +244,7 @@ describe('the background model', () => {
     await mount()
     openSection('LLM Model')
     const select = await screen.findByRole('combobox', { name: 'Background' }) as HTMLSelectElement
-    expect([...select.options].map((o) => o.text)).toEqual(['Auto (agent default)', 'one', 'gpt-y'])
+    await waitFor(() => expect([...select.options].map((o) => o.text)).toEqual(['Auto (agent default)', 'one', 'gpt-y']))
     fireEvent.change(select, { target: { value: 'gpt-y-id' } })
     fireEvent.click(saveButton())
     await waitFor(() => expect(saves).toEqual([{ bgModel: 'gpt-y-id' }]))

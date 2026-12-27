@@ -9,7 +9,7 @@ import { BUILTIN_GHOST_ID } from '../src/builtinPacks'
 import PetWindow from '../src/entries/pet'
 import { setLanguageOverride } from '../src/host/i18n'
 import { answers, installHost, posts, refusal, removeHost, shortcut, STORED } from './settingsHarness'
-import { stubAppEvent } from './stubs/app-sdk'
+import { stubAppEvent, stubChatActivity } from './stubs/app-sdk'
 
 type Active = { active: boolean; x?: number; y?: number; dragging?: boolean }
 
@@ -36,6 +36,7 @@ function installPet() {
 
 const tick = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const publish = (event: string, data: unknown) => act(async () => stubAppEvent(event, data))
+const chat = (now: Parameters<typeof stubChatActivity>[0]) => act(async () => stubChatActivity(now))
 const says = (state: string) => publish('pet:state-change', { args: [state] })
 const move = (action: unknown) => publish('mochi:move', action)
 const sent = (path: string) => posts.filter(([p]) => p === path).map(([, body]) => body)
@@ -566,6 +567,131 @@ describe('opening the chat', () => {
     await bridge.windowChange('panel', true)
     act_()
     expect(bridge.open).toHaveBeenCalledTimes(1)
+    expect(bridge.close).toHaveBeenCalledExactlyOnceWith('panel')
+  })
+})
+
+describe('what the chat does', () => {
+  const approval = () => screen.queryByRole('button', { name: 'Mochi needs your approval to continue' })
+  const answer = () => screen.queryByRole('button', { name: 'Mochi needs your answer to continue' })
+  const doing = () => pet().querySelector('img')?.title.split(': ')[1]
+  const messages = () => bridge.broadcast.mock.calls.map(([m]) => m)
+
+  it('shows on the pet: at work, then as the backend says', async () => {
+    await mount()
+    await chat('running')
+    await tick(200)
+    expect(doing()).toBe('working')
+    await says('thinking')
+    await tick(3000)
+    expect(doing()).toBe('working')
+    await chat('idle')
+    await tick(3000)
+    expect(doing()).toBe('thinking')
+    expect(sent('/pet-event')).toEqual([])
+  })
+
+  it('does not stop a walk', async () => {
+    await mount()
+    await chat('running')
+    await tick(3000)
+    await move({ x: 900, y: 400 })
+    await tick(100)
+    expect(doing()).toBe('walking')
+    await tick(20_000)
+    expect(doing()).toBe('working')
+  })
+
+  it('ends a lasting mood, and wakes the pet for good', async () => {
+    answers['GET /pet-state'] = { state: 'offline', mood: 'sleepy', silentUntil: 0 }
+    await mount()
+    await tick(3000)
+    const asleep = art()
+    await chat('running')
+    await tick(3000)
+    expect(doing()).toBe('working')
+    expect(art()).not.toBe(asleep)
+    await chat('idle')
+    // Also when the backend is read again and still says the same.
+    await tick(70_000)
+    expect(doing()).toBe('idle')
+  })
+
+  it('shows a failure for three seconds, once', async () => {
+    await mount()
+    await chat('running')
+    await tick(2500)
+    await chat('failed')
+    await tick(200)
+    expect(doing()).toBe('error')
+    await tick(3000)
+    await tick(200)
+    expect(doing()).toBe('idle')
+  })
+
+  it('leaves out a failure from before it opened', async () => {
+    stubChatActivity('failed')
+    await mount()
+    await tick(200)
+    expect(doing()).toBe('idle')
+  })
+
+  it('says that a tool waits until the wait ends, over other bubbles', async () => {
+    await mount()
+    await chat('approval')
+    expect(approval()).toBeInTheDocument()
+    await publish('mochi:notify', { summary: 'Price fell' })
+    expect(screen.getByText('Price fell')).toBeInTheDocument()
+    await tick(60_000)
+    expect(screen.queryByText('Price fell')).toBeNull()
+    expect(approval()).toBeInTheDocument()
+    await chat('running')
+    expect(approval()).toBeNull()
+    await chat('question')
+    expect(answer()).toBeInTheDocument()
+    await tick(3000)
+    expect(doing()).toBe('idle')
+  })
+
+  it('opens the chat from the bubble, and says the next wait again', async () => {
+    await mount()
+    await bridge.windowChange('panel', true)
+    await chat('approval')
+    fireEvent.click(approval()!)
+    expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
+    expect(bridge.close).not.toHaveBeenCalled()
+    expect(messages()).toContainEqual({ petWaitRead: 'approval' })
+    expect(approval()).toBeNull()
+    await chat('running')
+    await chat('approval')
+    expect(approval()).toBeInTheDocument()
+  })
+
+  it('is put away on every display, also on one plugged in later', async () => {
+    await mount()
+    await chat('approval')
+    await bridge.hear('pet', { petWaitRead: 'approval' })
+    expect(approval()).toBeNull()
+    bridge.broadcast.mockClear()
+    await bridge.hear('pet', { petAsksHidden: true })
+    expect(messages()).toEqual([{ petWaitRead: 'approval' }])
+  })
+
+  it('is not said again by a copy that was told before it knew of the wait', async () => {
+    await mount()
+    await bridge.hear('pet', { petWaitRead: 'question' })
+    await chat('question')
+    expect(answer()).toBeNull()
+  })
+})
+
+describe('the shortcut of the chat', () => {
+  it('opens it, and closes it when it is open', async () => {
+    await mount()
+    await bridge.press('toggle-window')
+    expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
+    await bridge.windowChange('panel', true)
+    await bridge.press('toggle-window')
     expect(bridge.close).toHaveBeenCalledExactlyOnceWith('panel')
   })
 })

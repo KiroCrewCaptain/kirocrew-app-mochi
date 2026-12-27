@@ -13,6 +13,10 @@
           "system": "Système"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}} a besoin de votre réponse pour continuer",
+        "bubble_needs_approval_bare": "{{pet}} a besoin de votre approbation pour continuer"
+      },
       "chatPanel": {
         "dismiss": "Ignorer",
         "pinned_files": "Fichiers épinglés",
@@ -481,6 +485,9 @@
     "mcp_servers": "Serveurs MCP"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "Attend votre réponse"
+    },
     "connectionsPage": {
       "not_verified_help": "La Kiro CLI détient le jeton {{provider}}, donc {{productName}} ne peut pas le vérifier. Si un agent peut utiliser {{provider}}, ça fonctionne. Sinon, autorise-le."
     },

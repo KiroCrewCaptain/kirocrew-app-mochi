@@ -13,6 +13,10 @@
           "system": "Sistem"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}} devam etmek için yanıtınızı bekliyor",
+        "bubble_needs_approval_bare": "{{pet}} devam etmek için onayınızı bekliyor"
+      },
       "chatPanel": {
         "dismiss": "Kapat",
         "pinned_files": "Sabitlenmiş Dosyalar",
@@ -474,6 +478,9 @@
     "mcp_servers": "MCP Sunucuları"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "Yanıtınızı bekliyor"
+    },
     "connectionsPage": {
       "not_verified_help": "{{provider}} belirtecini Kiro CLI tuttuğu için {{productName}} bunu denetleyemez. Bir ajan {{provider}} hizmetini kullanabiliyorsa çalışıyordur. Kullanamıyorsa yetkilendirin."
     },

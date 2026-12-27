@@ -1,4 +1,4 @@
-import { f as i18nT } from "./builtinPacks-mM3HCszt.mjs";
+import { f as i18nT } from "./builtinPacks-B2ZUraAb.mjs";
 import { Component } from "react";
 import { PawPrint } from "lucide-react";
 import { jsx, jsxs } from "react/jsx-runtime";

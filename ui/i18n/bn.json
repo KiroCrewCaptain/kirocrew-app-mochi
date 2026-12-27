@@ -13,6 +13,10 @@
           "system": "সিস্টেম"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "চালিয়ে যেতে {{pet}}-এর আপনার উত্তর দরকার",
+        "bubble_needs_approval_bare": "চালিয়ে যেতে {{pet}}-এর আপনার অনুমোদন দরকার"
+      },
       "chatPanel": {
         "dismiss": "খারিজ করুন",
         "pinned_files": "পিন করা ফাইল",
@@ -474,6 +478,9 @@
     "mcp_servers": "MCP সার্ভার"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "আপনার উত্তর দরকার"
+    },
     "connectionsPage": {
       "not_verified_help": "{{provider}}-এর টোকেন Kiro CLI-র কাছে আছে, তাই {{productName}} এটি যাচাই করতে পারে না। কোনো এজেন্ট {{provider}} ব্যবহার করতে পারলে এটি কাজ করছে। না পারলে এটি অনুমোদন করো।"
     },

@@ -13,6 +13,10 @@
           "system": "System"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}} braucht deine Antwort, um weiterzumachen",
+        "bubble_needs_approval_bare": "{{pet}} braucht deine Genehmigung, um weiterzumachen"
+      },
       "chatPanel": {
         "dismiss": "Verwerfen",
         "pinned_files": "Angeheftete Dateien",
@@ -474,6 +478,9 @@
     "mcp_servers": "MCP-Server"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "Benötigt deine Antwort"
+    },
     "connectionsPage": {
       "not_verified_help": "Die Kiro CLI hält das Token für {{provider}}, daher kann {{productName}} es nicht prüfen. Wenn ein Agent {{provider}} nutzen kann, funktioniert es. Wenn nicht, autorisiere es."
     },

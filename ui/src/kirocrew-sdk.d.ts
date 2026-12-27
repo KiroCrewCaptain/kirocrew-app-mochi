@@ -79,6 +79,11 @@ declare module '@kirocrew/app-sdk' {
     | { state: 'failed'; error: string }
     | { state: 'gone' }
 
+  /** `failed`: the last turn ended without a reply. */
+  export type ChatActivity = 'idle' | 'running' | 'approval' | 'question' | 'failed'
+  /** What a chat `permissions.chatLaunch` names is doing. Level 125: look for it first. */
+  export function useChatActivity(slotKey: string): ChatActivity
+
   /** The dashboard's own chat. */
   export const ChatPanel: import('react').ComponentType<{
     slotKey: string

@@ -22,6 +22,9 @@ export function useActive(bridge: DesktopWindowBridge): { active: boolean; arriv
   return state
 }
 
+/** The shortcut that opens the chat, or closes it. */
+export const CHAT_SHORTCUT = 'toggle-window'
+
 export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggle: () => void; toggleChat: () => void } {
   const [hidden, setHidden] = useState(false)
   const now = useRef(hidden)
@@ -41,6 +44,11 @@ export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggl
     bridge.broadcast?.({ petHidden: next, reopenPanel: reopenPanel.current })
   }, [bridge])
 
+  const toggleChat = useCallback(() => {
+    if (panelOpen.current) bridge.close(PANEL)
+    else bridge.open(PANEL)
+  }, [bridge])
+
   useEffect(() => {
     // A display that was plugged in gets a copy which has not heard that the pet is
     // hidden. The first word about the pet's place says that this one can be answered.
@@ -50,7 +58,10 @@ export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggl
         if (!asked) bridge.broadcast?.({ petAsksHidden: true })
         asked = true
       }),
-      bridge.onShortcut((id) => { if (id === HIDE_SHORTCUT) toggle() }),
+      bridge.onShortcut((id) => {
+        if (id === HIDE_SHORTCUT) toggle()
+        else if (id === CHAT_SHORTCUT) toggleChat()
+      }),
       bridge.onWindowChange?.((id, open) => { if (id === PANEL) panelOpen.current = open }),
       // Another copy did it. This one may have the pet when it is to come back.
       bridge.onMessage?.((_from, message) => {
@@ -64,12 +75,7 @@ export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggl
       }),
     ]
     return () => { for (const off of offs) off?.() }
-  }, [bridge, toggle])
-
-  const toggleChat = useCallback(() => {
-    if (panelOpen.current) bridge.close(PANEL)
-    else bridge.open(PANEL)
-  }, [bridge])
+  }, [bridge, toggle, toggleChat])
 
   return { hidden, toggle, toggleChat }
 }
