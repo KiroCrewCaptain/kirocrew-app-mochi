@@ -95,7 +95,7 @@ generic, app-agnostic App Kit seam), not by a change here.
 | `fmtDateFields`, `fmtPercent` from the dashboard's formatters | `ui/src/host/format.ts`, the dashboard's behaviour | The SDK exports `fmtNumber` and `fmtDate` but not these two. |
 | `i18next.language` in `statsFormatters.ts` | the host's active locale (`activeLocale`) | The same value, read through the SDK. |
 | `"iconUrl"`, `"heroImage"`, `"screenshots"` under `/app-assets/mochi/` | `iconPath`, `heroImage`, `screenshots` under `assets/` | An external app ships its own art; the files are the built-in's. |
-| Listing copy in the dashboard's catalogs (`apps.mochi.manifest`) | `l10n` in `app.json` for the 11 non-English locales | The listing copy travels with the app. |
+| Listing copy in the dashboard's catalogs (`apps.mochi.manifest`) | `l10n` in `app.json` for the 12 non-English locales | The listing copy travels with the app. Turkish was added after the port: its texts are the dashboard's where that has them, and this app's own for the rest of the page and the listing. |
 | No `"license"` | `"license": "Apache-2.0"` | The built-in's code shipped under Kiro Crew's Apache-2.0 licence, which is this repository's `LICENSE`. Adoption does not compare it. |
 
 One difference from the gateway's handling of a built-in: turning the app off

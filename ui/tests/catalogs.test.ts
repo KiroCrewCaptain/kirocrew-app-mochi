@@ -69,6 +69,12 @@ describe('lookup', () => {
     expect(i18nT('apps.mochi.mochiPage.page_range')).toBe(EN.get('apps.mochi.mochiPage.page_range'))
   })
 
+  it('reads Turkish for a Turkish dashboard', () => {
+    stubLocale('tr')
+    expect(i18nT('apps.mochi.mochiPage.watch')).toBe('İzle')
+    expect(i18nT('apps.mochi.watchPanel.title')).toBe('İzleme Listesi')
+  })
+
   it('answers a missing key with the key', () => {
     expect(i18nT('apps.mochi.no.such.key')).toBe('apps.mochi.no.such.key')
   })

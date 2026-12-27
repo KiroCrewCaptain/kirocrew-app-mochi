@@ -1,4 +1,4 @@
-import { E as getSettings, F as setTransport, M as updateSettings, P as appFetch, _ as i18nT, d as isBuiltinPack, f as resolveActivePackId, g as currentLocale, i as stateLabel, l as builtinPackDetail, m as fmtList, n as moodLabel, r as slotLabel, u as builtinPackMetas, v as setLanguageOverride } from "./chunks/i18nKeys-d4oTn_Ht.mjs";
+import { E as getSettings, F as setTransport, M as updateSettings, P as appFetch, _ as i18nT, d as isBuiltinPack, f as resolveActivePackId, g as currentLocale, i as stateLabel, l as builtinPackDetail, m as fmtList, n as moodLabel, r as slotLabel, u as builtinPackMetas, v as setLanguageOverride } from "./chunks/i18nKeys-Bt_JMapc.mjs";
 import { useAppApi, useImeGuard, useLanguageGeneration } from "@kirocrew/app-sdk";
 import React, { Component, Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Cat, Check, ChevronDown, CornerDownRight, Download, Film, FolderOpen, LoaderCircle, Package, Palette, PawPrint, Pencil, Plus, Save, Sparkles, Trash2, X } from "lucide-react";
