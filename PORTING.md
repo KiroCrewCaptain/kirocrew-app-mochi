@@ -413,8 +413,8 @@ key. The open window follows it; opened again, it shows `mochi`.
 What `ChatPanel` does not give:
 
 - **A link that opens a window of its own** ("Pop out to window", some file and
-  picture links): the desktop app opens none for an app. Plain web links go to the
-  browser.
+  picture links): the desktop app opens none for an app. An `https` link goes to the
+  browser; the desktop app takes no `http` link, so one does nothing.
 - **The dashboard's settings.** "Manage in Settings", "Change default mode" and the
   like in the composer's menus do nothing here.
 
