@@ -1,13 +1,14 @@
-import { C as getPinned, N as updateWatchlist, O as getWatchlist, P as appFetch, S as getPetState, c as fmtDateFields, f as i18nT, h as clearFinishedWatches, j as unpinFile, k as markPinnedSeen, n as DEFAULT_PET_NAME, s as resolvePetName } from "./chunks/builtinPacks-B2ZUraAb.mjs";
+import { A as markPinnedSeen, C as getPetState, F as appFetch, M as unpinFile, P as updateWatchlist, b as getMochiMessages, c as fmtDateFields, f as i18nT, h as clearFinishedWatches, k as getWatchlist, n as DEFAULT_PET_NAME, s as resolvePetName, w as getPinned } from "./chunks/builtinPacks-Cm4F5O0g.mjs";
 import { a as CHAT, i as useChatState, n as MenuLine, o as useChatActions, r as MenuRow, t as Menu } from "./chunks/Menu-CXyko0JM.mjs";
-import { a as getMochiConfig, d as desktopBridge, f as onChange, n as WindowRoot, u as announceChange } from "./chunks/WindowRoot-CCI9DqFW.mjs";
-import { a as watchKindLabel, i as stateLabel, n as moodLabel, o as watchPriorityLabel, s as watchStatusLabel } from "./chunks/i18nKeys-BKM19VYS.mjs";
+import { a as getMochiConfig, d as desktopBridge, f as onChange, n as WindowRoot, u as announceChange } from "./chunks/WindowRoot-Z0hfpiAe.mjs";
+import { a as watchKindLabel, i as stateLabel, n as moodLabel, o as watchPriorityLabel, s as watchStatusLabel } from "./chunks/i18nKeys-DLMk3MgH.mjs";
+import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-DWAsStSK.mjs";
 import { t as useDialogFocusTrap } from "./chunks/useDialogFocusTrap-BV1_xjkp.mjs";
 import { n as ESCAPE_PRIORITY, r as useEscapeLayer } from "./chunks/useMenuKeyboard-SqM8O9z5.mjs";
-import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-CZ6BIGsu.mjs";
 import { ChatPanel, useAppEvents } from "@kirocrew/app-sdk";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, Ellipsis, Eye, File, LayoutDashboard, Palette, Pin, PinOff, RotateCcw, Settings, Trash2, X } from "lucide-react";
+import { MarkdownRenderer } from "@kirocrew/app-sdk/ui";
 import { Fragment as Fragment$1, jsx, jsxs } from "react/jsx-runtime";
 // src/panel/Chat.tsx
 /** The dashboard's own chat, on Mochi's. */
@@ -65,6 +66,141 @@ function Chat() {
 			conversationOnly: true,
 			onStatus
 		}, state.opened)
+	});
+}
+// src/panel/Messages.tsx
+/**
+* What Mochi wrote for the chat on its own (a briefing, the result of a watch), above
+* the chat: an app cannot add a line to a chat of the person's. Newest last.
+*/
+/** The times of the messages that were put away, on this computer. */
+var PUT_AWAY = "mochi:messages-put-away";
+function readPutAway() {
+	try {
+		const stored = JSON.parse(window.localStorage.getItem(PUT_AWAY) ?? "[]");
+		return Array.isArray(stored) ? stored.filter((t) => typeof t === "number") : [];
+	} catch {
+		return [];
+	}
+}
+function writePutAway(times) {
+	try {
+		window.localStorage.setItem(PUT_AWAY, JSON.stringify(times));
+	} catch {}
+}
+var isMessage = (m) => {
+	const { content, timestamp } = m ?? {};
+	return typeof content === "string" && content !== "" && typeof timestamp === "number";
+};
+function useMessages() {
+	const [messages, setMessages] = useState([]);
+	const add = useCallback((more) => setMessages((before) => {
+		const away = readPutAway();
+		const known = /* @__PURE__ */ new Set([...away, ...before.map((m) => m.timestamp)]);
+		const fresh = more.filter((m) => !known.has(m.timestamp));
+		return fresh.length > 0 ? [...before, ...fresh].sort((a, b) => a.timestamp - b.timestamp) : before;
+	}), []);
+	useEffect(() => {
+		let alive = true;
+		getMochiMessages().then(({ messages: kept }) => {
+			if (!alive || !Array.isArray(kept)) return;
+			add(kept.filter(isMessage));
+			const listed = new Set(kept.map((m) => m.timestamp));
+			writePutAway(readPutAway().filter((t) => listed.has(t)));
+		}, () => {});
+		return () => {
+			alive = false;
+		};
+	}, [add]);
+	useAppEvents("mochi:chat-push", (data) => {
+		if (isMessage(data)) add([data]);
+	});
+	useEffect(() => onChange("settings", () => {
+		getMochiMessages().then(({ messages: kept }) => {
+			if (Array.isArray(kept) && kept.length === 0) setMessages([]);
+		}, () => {});
+	}), []);
+	const putAway = (timestamp) => {
+		writePutAway([...readPutAway(), timestamp]);
+		setMessages((before) => before.filter((m) => m.timestamp !== timestamp));
+	};
+	return {
+		messages,
+		putAway
+	};
+}
+function when(timestamp) {
+	const today = new Date(timestamp).toDateString() === (/* @__PURE__ */ new Date()).toDateString();
+	return fmtDateFields(timestamp, {
+		hour: "2-digit",
+		minute: "2-digit",
+		...today ? {} : {
+			month: "short",
+			day: "numeric"
+		}
+	});
+}
+function Messages({ name }) {
+	const { messages, putAway } = useMessages();
+	const box = useRef(null);
+	const newest = messages.at(-1)?.timestamp;
+	useEffect(() => {
+		if (box.current) box.current.scrollTop = box.current.scrollHeight;
+	}, [newest]);
+	if (messages.length === 0) return null;
+	return /* @__PURE__ */ jsx("section", {
+		ref: box,
+		"aria-label": name,
+		onClick: followLink,
+		style: {
+			flex: "none",
+			maxHeight: "38%",
+			overflowY: "auto",
+			padding: "4px 12px",
+			fontSize: 13,
+			background: "var(--bg-elevated)",
+			borderBottom: "1px solid var(--border)"
+		},
+		children: /* @__PURE__ */ jsx(PanelErrorBoundary, { children: messages.map(({ content, timestamp }) => /* @__PURE__ */ jsxs("article", {
+			style: {
+				padding: "6px 0",
+				overflowWrap: "anywhere"
+			},
+			children: [/* @__PURE__ */ jsxs("div", {
+				style: {
+					display: "flex",
+					alignItems: "center",
+					gap: 6,
+					fontSize: 11,
+					color: "var(--text-muted)"
+				},
+				children: [
+					/* @__PURE__ */ jsx("b", {
+						style: { color: "var(--text)" },
+						children: name
+					}),
+					/* @__PURE__ */ jsx("time", {
+						dateTime: new Date(timestamp).toISOString(),
+						children: when(timestamp)
+					}),
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						"aria-label": i18nT("apps.mochi.petWidget.dismiss_bubble"),
+						onClick: () => putAway(timestamp),
+						style: {
+							marginInlineStart: "auto",
+							display: "flex",
+							padding: 2,
+							border: "none",
+							background: "none",
+							color: "inherit",
+							cursor: "pointer"
+						},
+						children: /* @__PURE__ */ jsx(X, { size: 12 })
+					})
+				]
+			}), /* @__PURE__ */ jsx(MarkdownRenderer, { content })]
+		}, timestamp)) })
 	});
 }
 // src/panel/PinnedRail.tsx
@@ -1318,7 +1454,20 @@ function PanelWindow() {
 			})
 		] }),
 		children: () => /* @__PURE__ */ jsxs(Fragment$1, { children: [
-			/* @__PURE__ */ jsx(PanelErrorBoundary, { children: /* @__PURE__ */ jsx(Chat, {}) }),
+			/* @__PURE__ */ jsxs("div", {
+				style: {
+					height: "100%",
+					display: "flex",
+					flexDirection: "column"
+				},
+				children: [/* @__PURE__ */ jsx(Messages, { name }), /* @__PURE__ */ jsx("div", {
+					style: {
+						flex: 1,
+						minHeight: 0
+					},
+					children: /* @__PURE__ */ jsx(PanelErrorBoundary, { children: /* @__PURE__ */ jsx(Chat, {}) })
+				})]
+			}),
 			rail && /* @__PURE__ */ jsxs("section", {
 				className: "mochi-rail",
 				"aria-label": railTitle,

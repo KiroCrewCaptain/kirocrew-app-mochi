@@ -1,7 +1,7 @@
 import { a as CHAT, i as useChatState, n as MenuLine, r as MenuRow, t as Menu } from "./chunks/Menu-CXyko0JM.mjs";
-import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-CCI9DqFW.mjs";
+import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-Z0hfpiAe.mjs";
 import { n as LottieRenderer, r as AnimationResolver, t as SpriteRenderer } from "./chunks/SpriteRenderer-DUc6O-ME.mjs";
-import { P as appFetch, S as getPetState, T as getQuietUntil, c as fmtDateFields, f as i18nT, n as DEFAULT_PET_NAME, o as resolveActivePackId, r as builtinPackDetail, s as resolvePetName, t as BUILTIN_MOCHI_ID } from "./chunks/builtinPacks-B2ZUraAb.mjs";
+import { C as getPetState, E as getQuietUntil, F as appFetch, c as fmtDateFields, f as i18nT, n as DEFAULT_PET_NAME, o as resolveActivePackId, r as builtinPackDetail, s as resolvePetName, t as BUILTIN_MOCHI_ID } from "./chunks/builtinPacks-Cm4F5O0g.mjs";
 import { n as formatShortcut } from "./chunks/shortcut-lD9bXeqF.mjs";
 import { useAppEvents } from "@kirocrew/app-sdk";
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -158,11 +158,12 @@ function useBubble() {
 		timer.current = setTimeout(() => setBubble(null), FADE_MS$1);
 	}, []);
 	/** A *sticky* one stays until it is clicked. */
-	const say = useCallback((text, sticky = false) => {
+	const say = useCallback((text, { sticky = false, more = false } = {}) => {
 		clearTimeout(timer.current);
 		setBubble({
 			text,
-			fading: false
+			fading: false,
+			more
 		});
 		if (!sticky) timer.current = setTimeout(dismiss, SHOWN_MS);
 	}, [dismiss]);
@@ -1011,7 +1012,11 @@ function PetWidget({ bridge, chat, active, arrival, hidden, onHide, onChat }) {
 	});
 	useAppEvents("mochi:notify", (data) => {
 		const said = data;
-		if (typeof said?.summary === "string" && said.summary) say(said.summary, said.sticky === true);
+		if (typeof said?.summary !== "string" || !said.summary) return;
+		say(said.summary, {
+			sticky: said.sticky === true,
+			more: said.pushToChat === true
+		});
 	});
 	useEffect(() => bridge.onMessage?.((_from, message) => {
 		const said = message;
@@ -1027,6 +1032,7 @@ function PetWidget({ bridge, chat, active, arrival, hidden, onHide, onChat }) {
 	const readBubble = () => {
 		dismiss();
 		bridge.broadcast?.({ petBubbleRead: true });
+		if (bubble?.more) bridge.open(PANEL);
 	};
 	const shift = edge && !look.art.hasPeek() ? edge === "left" ? -60 : PEEK_SHIFT : 0;
 	const petX = pos.x + shift;
@@ -1081,7 +1087,7 @@ function PetWidget({ bridge, chat, active, arrival, hidden, onHide, onChat }) {
 				x: petX,
 				y: pos.y
 			},
-			label: i18nT("apps.mochi.petWidget.dismiss_bubble"),
+			label: bubble.more ? void 0 : i18nT("apps.mochi.petWidget.dismiss_bubble"),
 			onPress: readBubble,
 			onBox: setBubbleBox
 		}, "said") : wait && /* @__PURE__ */ jsx(PetBubble, {

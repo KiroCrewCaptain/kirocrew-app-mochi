@@ -51,6 +51,7 @@ BUILTIN_TABLE = [
 OWN_TABLE = [
     ("GET", "/mcp-servers"),
     ("GET", "/models"),
+    ("GET", "/chat-pushes"),
 ]
 
 

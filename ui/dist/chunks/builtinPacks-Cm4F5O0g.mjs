@@ -101,6 +101,10 @@ function post(path, body) {
 function getWatchlist() {
 	return request("/watchlist");
 }
+/** The last ones, oldest first. */
+function getMochiMessages() {
+	return request("/chat-pushes");
+}
 /** Archive and remove every finished item. */
 function clearFinishedWatches() {
 	return post("/watchlist/clear-completed", {});
@@ -739,4 +743,4 @@ function builtinPackDetail(packId) {
 		animations
 	};
 }
-export { probeEnabled as A, getPinned as C, getStats as D, getSettings as E, setTransport as F, updateSettings as M, updateWatchlist as N, getWatchlist as O, appFetch as P, getPetState as S, getQuietUntil as T, getActivity as _, isBuiltinPack as a, getMochiVersion as b, fmtDateFields as c, currentLocale as d, i18nT as f, enableMochi as g, clearFinishedWatches as h, builtinPackMetas as i, unpinFile as j, markPinnedSeen as k, fmtList as l, TERMINAL_STATUSES as m, DEFAULT_PET_NAME as n, resolveActivePackId as o, setLanguageOverride as p, builtinPackDetail as r, resolvePetName as s, BUILTIN_MOCHI_ID as t, fmtPercent as u, getBgUsage as v, getPlan as w, getModels as x, getMcpServers as y };
+export { markPinnedSeen as A, getPetState as C, getSettings as D, getQuietUntil as E, appFetch as F, setTransport as I, unpinFile as M, updateSettings as N, getStats as O, updateWatchlist as P, getModels as S, getPlan as T, getActivity as _, isBuiltinPack as a, getMochiMessages as b, fmtDateFields as c, currentLocale as d, i18nT as f, enableMochi as g, clearFinishedWatches as h, builtinPackMetas as i, probeEnabled as j, getWatchlist as k, fmtList as l, TERMINAL_STATUSES as m, DEFAULT_PET_NAME as n, resolveActivePackId as o, setLanguageOverride as p, builtinPackDetail as r, resolvePetName as s, BUILTIN_MOCHI_ID as t, fmtPercent as u, getBgUsage as v, getPinned as w, getMochiVersion as x, getMcpServers as y };

@@ -5,7 +5,7 @@ import { desktopBridge } from '../desktop/bridge'
 import { CHAT, useChatActions } from './chat'
 
 /** A web link goes to the browser: this window opens no other. */
-function followLink(e: MouseEvent) {
+export function followLink(e: MouseEvent) {
   if (e.defaultPrevented) return
   const link = (e.target as Element).closest?.('a[href]')
   if (!(link instanceof HTMLAnchorElement) || link.protocol !== 'https:' || link.origin === window.location.origin) return

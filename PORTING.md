@@ -375,6 +375,20 @@ chat itself is the App Kit's `ChatPanel` on the chat the built-in used (key and 
 | The pinned files and the watch list, for which the window grew | beside the chat, over a part of it; one at a time |
 | Opening a pinned file's folder | `revealFile` (`localFiles`) |
 
+**Mochi's own messages** (`mochi:chat-push`: a briefing, the result of a watch) came
+under the built-in's transcript, until its panel was loaded again, and only while that
+panel was there. Here they are above the chat (`panel/Messages.tsx`), whole, newest
+last, with their time and a button that puts one away, drawn by the App Kit's
+`MarkdownRenderer`. A chat window that opens reads the last 15 from `GET /chat-pushes`,
+the list the backend keeps to say nothing twice. It is in memory: a restart of the
+gateway or of Mochi, and a reset, end it. What was put away is remembered on this
+computer. The pet's bubble of such a message opens the chat window.
+
+As a later improvement they could be a part of the chat. The gateway can write such a
+line to a chat to stay (`POST /api/chat/slots/{slot}/note`), and holds it during a turn
+by itself, but an app may write one only to a chat it owns, and this one is the
+person's. This needs a host call.
+
 Differences a person can notice:
 
 - The chat looks and works as in the dashboard, with the dashboard's greeting,
@@ -398,13 +412,6 @@ key. The open window follows it; opened again, it shows `mochi`.
 
 What `ChatPanel` does not give:
 
-- **Mochi's own messages in the chat** (`mochi:chat-push`: a briefing, the result of a
-  watch). The built-in's panel wrote them under the transcript until it was loaded
-  again. Nothing here shows them: the pet's bubble and Recent Activity have the short
-  text only. The gateway can write such a line to a chat to stay
-  (`POST /api/chat/slots/{slot}/note`), and holds it during a turn by itself, but an app
-  may write one only to a chat it owns, and this one is the person's. This needs a host
-  call before the switch.
 - **A link that opens a window of its own** ("Pop out to window", some file and
   picture links): the desktop app opens none for an app. Plain web links go to the
   browser.

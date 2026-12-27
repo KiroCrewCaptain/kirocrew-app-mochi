@@ -8,7 +8,8 @@ import { PET_SIZE, type Point } from './geometry'
 const FADE_MS = 300
 const SHOWN_MS = 6000
 
-export interface Bubble { text: string; fading: boolean }
+/** *more*: the chat window has the whole text. */
+export interface Bubble { text: string; fading: boolean; more?: boolean }
 
 export function useBubble() {
   const [bubble, setBubble] = useState<Bubble | null>(null)
@@ -21,9 +22,9 @@ export function useBubble() {
   }, [])
 
   /** A *sticky* one stays until it is clicked. */
-  const say = useCallback((text: string, sticky = false) => {
+  const say = useCallback((text: string, { sticky = false, more = false } = {}) => {
     clearTimeout(timer.current)
-    setBubble({ text, fading: false })
+    setBubble({ text, fading: false, more })
     if (!sticky) timer.current = setTimeout(dismiss, SHOWN_MS)
   }, [dismiss])
 

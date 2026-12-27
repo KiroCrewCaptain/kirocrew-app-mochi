@@ -571,6 +571,19 @@ describe('opening the chat', () => {
   })
 })
 
+describe('a message for the chat', () => {
+  it('is said short, and a press opens the chat with the whole text', async () => {
+    await mount()
+    await publish('mochi:notify', { summary: 'Your briefing is ready', pushToChat: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Your briefing is ready' }))
+    expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
+    expect(bridge.broadcast).toHaveBeenLastCalledWith({ petBubbleRead: true })
+    await publish('mochi:notify', { summary: 'Only a word' })
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss message' }))
+    expect(bridge.open).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('what the chat does', () => {
   const approval = () => screen.queryByRole('button', { name: 'Mochi needs your approval to continue' })
   const answer = () => screen.queryByRole('button', { name: 'Mochi needs your answer to continue' })

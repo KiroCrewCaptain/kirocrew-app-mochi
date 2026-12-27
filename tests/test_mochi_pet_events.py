@@ -478,6 +478,30 @@ class TestChatPushConversationGate:
             assert runtime.stats.get_stats()["thinkingSeconds"] == thought
 
     @pytest.mark.asyncio
+    async def test_a_window_that_was_closed_reads_the_last_messages(self, tmp_path, monkeypatch):
+        async with _live_runtime(tmp_path) as runtime:
+            seen: list[tuple[str, dict]] = []
+            runtime.publish = lambda ch, data: seen.append((ch, data))  # type: ignore[assignment]
+            clock = {"now": 3_000_000}
+            monkeypatch.setattr(hooks, "_now_ms", lambda: clock["now"])
+            secret = github_classic()
+            for said in ("The first one", f"Token {secret} leaked", "Something else entirely"):
+                runtime.notify_user({"summary": "s", "chatMessage": said, "pushToChat": True})
+            res = await routes._handle_chat_pushes(_owner_request("GET", "/chat-pushes"))
+            assert res.status == 200
+            listed = json.loads(res.text)["messages"]
+            assert listed == self._pushes(seen)
+            assert secret not in res.text
+            # Said in one moment, each still has a name of its own.
+            assert [m["timestamp"] for m in listed] == [3_000_000, 3_000_001, 3_000_002]
+            runtime.note_chat_lifecycle("user_input", clock["now"])
+            runtime.notify_user({"summary": "held back until the end", "pushToChat": True})
+            runtime.forget_chat_pushes()
+            runtime.note_chat_lifecycle("task_complete", clock["now"])
+            res = await routes._handle_chat_pushes(_owner_request("GET", "/chat-pushes"))
+            assert json.loads(res.text) == {"messages": []}
+
+    @pytest.mark.asyncio
     async def test_the_windows_turn_reports_hold_and_release(self, tmp_path, monkeypatch):
         """The events the pet's window sends, a second start after a change of display
         included, through the route."""

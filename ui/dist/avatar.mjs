@@ -1,10 +1,10 @@
-import { l as unreadSlots, n as WindowRoot, o as BUILT_IN_CAT_PRESETS, r as api, s as presetDisplayName } from "./chunks/WindowRoot-CCI9DqFW.mjs";
+import { l as unreadSlots, n as WindowRoot, o as BUILT_IN_CAT_PRESETS, r as api, s as presetDisplayName } from "./chunks/WindowRoot-Z0hfpiAe.mjs";
 import { t as useDialogFocusTrap } from "./chunks/useDialogFocusTrap-BV1_xjkp.mjs";
-import { f as i18nT, l as fmtList, o as resolveActivePackId } from "./chunks/builtinPacks-B2ZUraAb.mjs";
+import { f as i18nT, l as fmtList, o as resolveActivePackId } from "./chunks/builtinPacks-Cm4F5O0g.mjs";
 import { i as useDocumentImeLatch, n as ESCAPE_PRIORITY, r as useEscapeLayer, t as useMenuKeyboard } from "./chunks/useMenuKeyboard-SqM8O9z5.mjs";
 import { a as applySvgColorMap, c as ALL_MOODS, i as toDataUri, l as OPTIONAL_STATES, n as LottieRenderer, o as extractSvgColors, s as isValidHexColor, t as SpriteRenderer, u as REQUIRED_STATES } from "./chunks/SpriteRenderer-DUc6O-ME.mjs";
-import { i as stateLabel, n as moodLabel, r as slotLabel } from "./chunks/i18nKeys-BKM19VYS.mjs";
-import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-CZ6BIGsu.mjs";
+import { i as stateLabel, n as moodLabel, r as slotLabel } from "./chunks/i18nKeys-DLMk3MgH.mjs";
+import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-DWAsStSK.mjs";
 import { useImeGuard } from "@kirocrew/app-sdk";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Cat, Check, ChevronDown, CornerDownRight, Download, Film, FolderOpen, LoaderCircle, Package, Palette, Pencil, Plus, Save, Sparkles, Trash2, X } from "lucide-react";

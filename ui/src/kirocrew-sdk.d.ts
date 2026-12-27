@@ -137,6 +137,8 @@ declare module '@kirocrew/app-sdk/ui' {
     action?: ReactNode
   } & Loose>
   export const PageHeader: ComponentType<{ title: ReactNode; subtitle?: string; actions?: ReactNode } & Loose>
+  /** The dashboard's own Markdown, with its rules for links, pictures and raw HTML. */
+  export const MarkdownRenderer: ComponentType<{ content: string }>
   export const Clickable: ComponentType<HTMLAttributes<HTMLElement> & Loose>
   export const InfoTip: ComponentType<{ text: string } & Loose>
   export const ErrorNotice: ComponentType<{

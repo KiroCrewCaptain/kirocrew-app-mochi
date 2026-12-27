@@ -16,6 +16,7 @@ import { Menu, MenuLine, MenuRow } from '../Menu'
 import { getMochiConfig } from '../mochiApi'
 import { Chat } from '../panel/Chat'
 import { CHAT, useChatActions } from '../panel/chat'
+import { Messages } from '../panel/Messages'
 import { PinnedRail } from '../panel/PinnedRail'
 import { ResetDialog } from '../panel/ResetDialog'
 import { usePins } from '../panel/usePins'
@@ -129,7 +130,12 @@ export default function PanelWindow() {
     >
       {() => (
         <>
-          <PanelErrorBoundary><Chat /></PanelErrorBoundary>
+          <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+            <Messages name={name} />
+            <div style={{ flex: 1, minHeight: 0 }}>
+              <PanelErrorBoundary><Chat /></PanelErrorBoundary>
+            </div>
+          </div>
           {rail && (
             <section className="mochi-rail" aria-label={railTitle} style={{
               position: 'absolute', insetBlock: 0, insetInlineEnd: 0, zIndex: 10, width: rail === 'pins' ? 200 : 300, maxWidth: '100%',

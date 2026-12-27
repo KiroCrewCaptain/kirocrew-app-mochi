@@ -1,6 +1,6 @@
 /** The chat window: Mochi's chat in the dashboard's own panel, and what Mochi puts around it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import PanelWindow from '../src/entries/panel'
 import { setLanguageOverride } from '../src/host/i18n'
 import { splitPath } from '../src/panel/PinnedRail'
@@ -45,10 +45,12 @@ async function pick(name: RegExp | string) {
 }
 
 beforeEach(() => {
+  window.localStorage.clear()
   resetStubSdk()
   bridge = installPanel()
   Object.assign(answers, {
     'GET /pet-state': { state: 'idle', mood: 'neutral' }, 'GET /pinned': { pins: [] }, 'GET /watchlist': { items: [] },
+    'GET /chat-pushes': { messages: [] },
     'POST /reset': { ok: true }, 'POST /pinned/unpin': { ok: true }, 'POST /pinned/mark-seen': { ok: true },
     'POST /watchlist/clear-completed': { cleared: 1 },
   })
@@ -109,6 +111,69 @@ describe('the chat', () => {
     await settle()
     expect(screen.getByTestId('chat')).toBe(chat)
     expect(screen.getAllByRole('button', { name: 'Schließen' })).toHaveLength(2)
+  })
+})
+
+describe('what Mochi says on its own', () => {
+  const at = (hour: number) => new Date(2026, 4, 1, hour).getTime()
+  const said = () => within(screen.getByRole('region', { name: 'Mochi' })).getAllByRole('article')
+  const kept = (...messages: { content: string; timestamp: number }[]) => { answers['GET /chat-pushes'] = { messages } }
+
+  it('takes no room while there is nothing', async () => {
+    await mount()
+    expect(screen.queryByRole('region')).toBeNull()
+  })
+
+  it('shows what came while the window was closed and what comes now, newest last, once each', async () => {
+    kept({ content: '**Briefing**', timestamp: at(8) }, { content: 'Second', timestamp: at(9) })
+    await mount()
+    await publish('mochi:chat-push', { content: 'Third', timestamp: at(10) })
+    await publish('mochi:chat-push', { content: 'Second', timestamp: at(9) })
+    await publish('mochi:chat-push', { content: '', timestamp: at(11) })
+    await publish('mochi:chat-push', {})
+    expect(said().map((a) => within(a).getByTestId('markdown').firstChild?.textContent)).toEqual(['**Briefing**', 'Second', 'Third'])
+    expect(said()[0].querySelector('time')?.textContent).toMatch(/May 1.*8:00|8:00.*May 1/)
+    // The chat keeps its own room under it.
+    expect(screen.getByRole('region', { name: 'Mochi' })).not.toContainElement(screen.getByTestId('chat'))
+  })
+
+  it('puts one away for good', async () => {
+    kept({ content: 'First', timestamp: at(8) }, { content: 'Second', timestamp: at(9) })
+    const view = await mount()
+    await act(async () => { fireEvent.click(within(said()[0]).getByRole('button', { name: 'Dismiss message' })) })
+    expect(said()).toHaveLength(1)
+    view.unmount()
+    await mount()
+    expect(said()).toHaveLength(1)
+    expect(said()[0]).toHaveTextContent('Second')
+    // No longer listed, it is no longer remembered.
+    kept()
+    cleanup()
+    await mount()
+    expect(window.localStorage.getItem('mochi:messages-put-away')).toBe('[]')
+  })
+
+  it('goes with a reset', async () => {
+    kept({ content: 'First', timestamp: at(8) })
+    await mount()
+    kept()
+    await publish('mochi:color-map-changed', { args: [] })
+    await settle()
+    expect(screen.queryByRole('region')).toBeNull()
+  })
+
+  it('still shows what comes when the last ones cannot be read', async () => {
+    answers['GET /chat-pushes'] = () => refusal(403, {})
+    await mount()
+    await publish('mochi:chat-push', { content: 'Now', timestamp: at(8) })
+    expect(said()).toHaveLength(1)
+  })
+
+  it('sends its web links to the browser', async () => {
+    kept({ content: 'See', timestamp: at(8) })
+    await mount()
+    fireEvent.click(screen.getByText('more'))
+    expect(bridge.openExternal).toHaveBeenCalledExactlyOnceWith('https://example.com/more')
   })
 })
 

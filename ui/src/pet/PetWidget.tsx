@@ -145,8 +145,9 @@ export function PetWidget({ bridge, chat, active, arrival, hidden, onHide, onCha
   })
 
   useAppEvents('mochi:notify', (data) => {
-    const said = data as { summary?: unknown; sticky?: unknown } | null
-    if (typeof said?.summary === 'string' && said.summary) say(said.summary, said.sticky === true)
+    const said = data as { summary?: unknown; sticky?: unknown; pushToChat?: unknown } | null
+    if (typeof said?.summary !== 'string' || !said.summary) return
+    say(said.summary, { sticky: said.sticky === true, more: said.pushToChat === true })
   })
 
   // Put away on one display, a bubble is gone on all.
@@ -160,6 +161,7 @@ export function PetWidget({ bridge, chat, active, arrival, hidden, onHide, onCha
   const readBubble = () => {
     dismiss()
     bridge.broadcast?.({ petBubbleRead: true })
+    if (bubble?.more) bridge.open(PANEL)
   }
 
   const shift = edge && !look.art.hasPeek() ? (edge === 'left' ? -PEEK_SHIFT : PEEK_SHIFT) : 0
@@ -201,7 +203,7 @@ export function PetWidget({ bridge, chat, active, arrival, hidden, onHide, onCha
   return (
     <>
       {bubble
-        ? <PetBubble key="said" bubble={bubble} pet={{ x: petX, y: pos.y }} label={i18nT('apps.mochi.petWidget.dismiss_bubble')} onPress={readBubble} onBox={setBubbleBox} />
+        ? <PetBubble key="said" bubble={bubble} pet={{ x: petX, y: pos.y }} label={bubble.more ? undefined : i18nT('apps.mochi.petWidget.dismiss_bubble')} onPress={readBubble} onBox={setBubbleBox} />
         : wait && <PetBubble key={wait} bubble={{ text: waitText(wait, name), fading: false }} pet={{ x: petX, y: pos.y }} onPress={answerWait} onBox={setBubbleBox} />}
       <div
         role="button"

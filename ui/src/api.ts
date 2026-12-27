@@ -136,6 +136,14 @@ export function getWatchlist(): Promise<{ items: WatchItem[] }> {
   return request('/watchlist')
 }
 
+/** What Mochi wrote for the chat on its own. `timestamp` names it. */
+export interface MochiMessage { content: string; timestamp: number }
+
+/** The last ones, oldest first. */
+export function getMochiMessages(): Promise<{ messages: MochiMessage[] }> {
+  return request('/chat-pushes')
+}
+
 /** Archive and remove every finished item. */
 export function clearFinishedWatches(): Promise<unknown> {
   return post('/watchlist/clear-completed', {})

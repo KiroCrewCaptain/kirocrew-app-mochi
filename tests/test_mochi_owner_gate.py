@@ -126,7 +126,8 @@ class _Recorder:
         return self
 
 
-#: (id, handler name, method, path, body, match_info) for every mutating route.
+#: (id, handler name, method, path, body, match_info) for every mutating route, and
+#: for the read that is the owner's alone.
 _MUTATING = [
     (
         "watchlist/update",
@@ -167,6 +168,7 @@ _MUTATING = [
     ("peeking", "_handle_peeking", "POST", "/peeking", {"peeking": True}, None),
     ("stat", "_handle_stat", "POST", "/stat", {"kind": "drag"}, None),
     ("displays", "_handle_displays", "POST", "/displays", {"displays": []}, None),
+    ("chat-pushes", "_handle_chat_pushes", "GET", "/chat-pushes", None, None),
     ("settings", "_handle_settings_update", "POST", "/settings", {}, None),
     ("mcp-tools", "_handle_mcp_tools_probe", "POST", "/mcp-tools/srv", None, {"name": "srv"}),
 ]
