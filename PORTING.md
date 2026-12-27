@@ -18,10 +18,11 @@ This repository was ported from Kiro Crew's built-in Mochi at KiroCrew `main`
   `test/test_mochi_*.py`, and the page's tests (`website/src/test/MochiPageCoverage.test.tsx`
   and the page-module tests under `website/src/apps/mochi/`).
 
-Three of the five desktop windows were ported later: Avatars from KiroCrew `main`
-`6dade6eab6`, Settings from `f601d253b6` and the pet from `f2ecca8b7d` (see "The
-Avatars window", "The Settings window" and "The pet window" below). They are built,
-but nothing opens them yet. Not ported here: the other two (`panel` and `snip` under
+Four of the five desktop windows were ported later: Avatars from KiroCrew `main`
+`6dade6eab6`, Settings from `f601d253b6`, the pet from `f2ecca8b7d` and the chat
+panel from `8886210df0` (see "The Avatars window", "The Settings window", "The pet
+window" and "The chat panel window" below). They are built, but nothing opens them
+yet. Not ported here: the last one (`snip` under
 `website/src/apps/mochi/`) and the desktop shell code that draws all five
 (`website/electron/mochi/`). Kiro Crew keeps serving both; see "The desktop
 windows" below.
@@ -145,12 +146,19 @@ What a later release that moves the windows here needs:
    `{"id": "settings", "entry": "dist/settings.mjs", "kind": "panel", "width": 580,
    "height": 620, "position": "center"}`. The pet is
    `{"id": "pet", "entry": "dist/pet.mjs", "kind": "overlay", "displays": "all",
-   "openOnEnable": true}`, the chat panel a transparent panel beside it, and the
+   "openOnEnable": true}`, the chat panel `{"id": "panel", "entry": "dist/panel.mjs",
+   "kind": "panel", "width": 420, "height": 600, "position": "bottom-right"}`, and the
    snip surface the screen capture capability (`screenCapture`); the gateway
    choice and the reveal-file and open-image calls are the `gatewayChoice` and
    `localFiles` capabilities this manifest already declares (and the owner has
    already approved with the built-in).
-4. App Kit level 124 (kirodotdev/KiroCrew#60693), where `useAppEvents` first
+4. `permissions.chatLaunch` with `{"keyPrefix": "mochi-", "agents": ["mochi"],
+   "ownKey": true}` (App Kit levels 10 and 120), without which the chat panel can
+   show Mochi's chat but neither make it nor have it deleted. The built-in's
+   manifest does not declare it, because the built-in called `/api/chat/slots`
+   itself, so adoption refuses it today as a wider grant. That is to be settled in
+   Kiro Crew first. Deleting also needs level 121.
+5. App Kit level 124 (kirodotdev/KiroCrew#60693), where `useAppEvents` first
    delivers this app's own events to its windows: below it the pet neither walks when
    Mochi asks nor says anything. It includes level 8, for `platformAccelerators`
    (the per-platform defaults `CommandOrControl+Shift+M/H/X` on macOS,
@@ -235,9 +243,7 @@ Left out, because no App Kit call reaches them with the permissions Mochi has:
 - **The chat model** in LLM Model (`/api/chat/slots/mochi/model`). The background
   model, which is one of Mochi's own settings, is there.
 
-Both are controls of the chat itself, and the chat panel (the fourth window) is to be
-the App Kit's `ChatPanel`, whose composer has them. If it does not offer them for
-Mochi's chat, this needs a host call before the built-in's windows go.
+Both are controls of the chat itself, and the chat panel's composer has them.
 
 Differences a person can notice:
 
@@ -262,7 +268,7 @@ again, a failed save keeps the window open with "Save failed", and a server list
 that cannot be read says so instead of reading as empty. The built-in showed
 nothing in the first two cases.
 
-The reset is not here: in the built-in it is in the chat panel's menu.
+The reset is in the chat panel's menu, as in the built-in.
 
 ## The pet window
 
@@ -281,7 +287,7 @@ timings.
 | The menu: Appearance Gallery, Settings, quiet mode | `open("avatar")`, `open("settings")`, `POST /quiet` |
 | The menu: Kiro Crew Dashboard, the gateway's address in the browser | `showSession("mochi")`, the Kiro Crew window on Mochi's chat |
 | The menu: Hide, and its shortcut (`mochi-pet:hide-all`) | the page draws nothing and closes `panel`, and opens it again if it was open |
-| A double click: the chat panel | `open("panel")` |
+| A double click: opens the chat panel, or closes it | `open("panel")`, `close("panel")` |
 | The presence beat every 30 seconds, from each display's copy | the same, from the copy that has the pet |
 
 The manifest's `hide-all` shortcut must name `"window": "pet"`: the page hides and
@@ -300,7 +306,8 @@ What no App Kit call gives the pet with the permissions Mochi has:
   worked during a turn, showed an error, and said that a tool waits for approval. An
   app's page hears only its own events. The pet still shows the states the backend
   sets itself (background work, moods, walks), and `/pet-event` still takes the rest
-  from any window that can tell. The bubble "Mochi needs your approval" is left out
+  from any window that can tell. `ctx.chat_slots.status` does not answer for this
+  chat: it needs `permissions.chatSlots` and takes only chats the app made. The bubble "Mochi needs your approval" is left out
   with it; it never had buttons, only the text.
 - **The displays.** The page sees the one it is on, so that is the one Mochi's
   `query` lists, and a move to another display by its number walks on this one.
@@ -318,6 +325,59 @@ Differences a person can notice:
   silent.
 
 A copy without the pet draws nothing, walks nowhere and sends nothing.
+
+## The chat panel window
+
+`ui/src/entries/panel.tsx` and `ui/src/panel/`, built to `ui/dist/panel.mjs`. The
+chat itself is the App Kit's `ChatPanel` on the chat the built-in used (key and agent
+`mochi`), so its history stays. The built-in drew its own (`ChatApp.tsx`,
+`ChatPanel.tsx`). What was around the chat is ported.
+
+| Built-in | Here |
+|---|---|
+| Its own transcript, composer, approval cards, model and approval choices | `ChatPanel` with `conversationOnly` |
+| The chat made with `POST /api/chat/slots` | `createChat` when `ChatPanel` says the chat is gone (`onStatus`) |
+| The header: name, state, mood, Pins, Watchlist | the title bar the page draws, from `GET /pet-state` and the events |
+| The right-click menu | the same rows under a button in the title bar |
+| Delete chat history (`DELETE /api/chat/slots/mochi`) | `requestDelete` (level 121): the dashboard asks and deletes |
+| Reset: `POST /reset`, then the chat | the same order and texts; the chat goes with `requestDelete` |
+| Kiro Crew Dashboard | `showSession("mochi")` |
+| The pinned files and the watch list, for which the window grew | beside the chat, over a part of it; one at a time |
+| Opening a pinned file's folder | `revealFile` (`localFiles`) |
+
+Differences a person can notice:
+
+- The chat looks and works as in the dashboard, with the dashboard's greeting,
+  suggestions and "Message Kiro Crew". Its composer also has the agent picker, so a
+  person can give this chat to another agent.
+- Where the built-in's own question stood before a delete, the dashboard's stands.
+  A reset has two: Mochi's, then the dashboard's for the chat. On a no to the second
+  the window says that everything else was cleared.
+- "Clear screen" is gone: the dashboard's chat keeps its transcript on screen.
+- The title bar shows what the backend knows. While a turn runs in the chat it stays
+  as it was (see "The pet window").
+- The window cannot be resized.
+- A change of the watch list or a pin that was not stored says so and changes
+  nothing on screen, and a list that cannot be read is not shown as empty. The
+  built-in was silent.
+- A new interval does not move the next check that is already set. The built-in
+  showed a moved one until its next reading.
+
+A person who picks a memory mode on an empty chat gets another chat under another
+key. The open window follows it; opened again, it shows `mochi`.
+
+What `ChatPanel` does not give:
+
+- **What the chat does** (a turn runs, a tool waits, an error).
+- **A link that opens a window of its own** ("Pop out to window", some file and
+  picture links): the desktop app opens none for an app. Plain web links go to the
+  browser.
+- **The dashboard's settings.** "Manage in Settings", "Change default mode" and the
+  like in the composer's menus do nothing here.
+
+A file dropped or pasted goes to the composer, as in the dashboard. A picture this
+app took goes there with `attachRef` (level 122) from this page only. The snip
+window cannot hand it over with the bridge, whose messages end at 64 Ki characters.
 
 ## Host seams
 
@@ -355,8 +415,9 @@ desktop windows" above).
 |---|---|---|
 | `src/kiro_crew/apps/builtins/mochi/tests/test_*.py`, Kiro Crew's `test/test_mochi_*.py` | `tests/test_*.py` | Imports changed; Kiro Crew is a pinned test dependency (`tests/requirements.txt`), so the suites exercise the real host modules as they did. Direct handler calls run with the app context a registry dispatch carries (`tests/conftest.py`); a suite that registered the built-in's routes on an aiohttp application mounts the route records the way the registry serves them (`tests/routes_harness.py`). The source scans read this tree. `TestLifecycleHookResolution` (the built-in's dotted hook resolution) became `tests/test_hook_loading.py`, which drives the gateway's own loader and dispatcher over an installed copy. `test_mochi_owner_gate.py` checks the same 403 `owner_only` through `ctx.require_owner`. |
 | (none) | `tests/test_manifest_contract.py`, `tests/test_routes_table.py`, `tests/test_mcp_launch.py`, `tests/test_no_host_imports.py`, `tests/test_host_bridge.py` | The manifest held to the built-in's, no `desktop` block, the committed bundle's imports; the route table; the manifest's MCP launch started as the gateway starts it, answering from the app's data directory; only `_host.py` reaches Kiro Crew, and only the backend SDK by module path; how `_host.py` refuses on an older gateway. |
-| `website/src/test/MochiPageCoverage.test.tsx` and the page-module tests under `website/src/apps/mochi/` | `ui/tests/` | Run under happy-dom with the polyfills Kiro Crew's suite installs. The category picker's tests choose "New category…" from the host's select. The tests of the other four windows stay in Kiro Crew with them. |
+| `website/src/test/MochiPageCoverage.test.tsx` and the page-module tests under `website/src/apps/mochi/` | `ui/tests/` | Run under happy-dom with the polyfills Kiro Crew's suite installs. The category picker's tests choose "New category…" from the host's select. The tests of the windows not ported stay in Kiro Crew with them. |
 | The Avatars window's tests: `website/src/test/` (`GalleryPanelCoverage`, `ColorCustomizerCoverage`, `MochiPackEditorCoverage`, `MochiSpriteImporterCoverage`, `MochiSavePresetFocus`, `MochiApiCoverage`), those under `website/src/apps/mochi/`, and those of the inline confirm and the two renderers | `ui/tests/`, same names | Imports changed. A file that covers several windows keeps only this window's cases. `MochiApiCoverage` also holds the pack cases of `mochiApiSeam.test.ts`. |
 | `mochiWindowEntriesCov80.test.tsx`, `mochiLanguage.coverage.test.tsx` | `ui/tests/windowRoot.test.tsx` | The same promises over the window bridge: shown after the first paint, closed from the title bar, nothing without a bridge, Mochi's own language. |
+| `MochiWatchlistPanel.coverage`, `MochiPinnedChipA11y`, `MochiChatAppCoverage` | `ui/tests/panelWindow.test.tsx` | The cases that still apply, driven through the whole window. Those of the built-in's own transcript and composer have no subject here. |
 | (none) | `ui/tests/catalogs.test.ts` | Every key a source file names is in the bundled English catalog. |
 | The Mochi cases of Kiro Crew's `test_windows_held_file_renames.py`, `test_windows_replace_retry_sweep.py`, `test_secret_file_owner_dacl.py`, `test_regex_anchor_contract.py` and `test_redaction_call_sites.py` | `tests/test_mochi_core_contracts.py` | Moved here with the deletion of the built-in copy: a held pack file on Windows, the sharing-violation retry of the queue and activity-log writers, their owner-only temp files, the validators' `\Z` anchors and the browser-sink redactor. |

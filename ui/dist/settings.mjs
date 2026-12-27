@@ -1,8 +1,8 @@
-import { d as desktopBridge, n as WindowRoot, p as onCloseRequest, u as announceChange } from "./chunks/WindowRoot-nKFMl5aw.mjs";
-import { E as getStats, N as appFetch, T as getSettings, _ as getBgUsage, b as getModels, f as i18nT, j as updateSettings, u as fmtPercent, v as getMcpServers } from "./chunks/builtinPacks-DJRSko--.mjs";
-import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-v36dXqNl.mjs";
-import { n as moodLabel } from "./chunks/i18nKeys-CMKVcPOm.mjs";
-import { a as formatDate, c as shouldShowStat, i as formatCompanionTime, n as MODIFIER_GLYPHS, o as formatThinkingTime, s as getTopMoods, t as ELECTRON_MAP } from "./chunks/config-C0g7i9i8.mjs";
+import { d as desktopBridge, n as WindowRoot, p as onCloseRequest, u as announceChange } from "./chunks/WindowRoot-CZN7bg8p.mjs";
+import { D as getStats, E as getSettings, M as updateSettings, P as appFetch, f as i18nT, u as fmtPercent, v as getBgUsage, x as getModels, y as getMcpServers } from "./chunks/builtinPacks-mM3HCszt.mjs";
+import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-DiG-cmjv.mjs";
+import { n as moodLabel } from "./chunks/i18nKeys-DU0LQNA8.mjs";
+import { a as formatDate, c as shouldShowStat, i as formatCompanionTime, n as MODIFIER_GLYPHS, o as formatThinkingTime, s as getTopMoods, t as ELECTRON_MAP } from "./chunks/config-sdt905US.mjs";
 import { t as IS_MAC } from "./chunks/shortcut-lD9bXeqF.mjs";
 import { fmtNumber } from "@kirocrew/app-sdk";
 import { useCallback, useEffect, useId, useRef, useState } from "react";

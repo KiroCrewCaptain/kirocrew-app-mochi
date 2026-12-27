@@ -22,7 +22,7 @@ export function useActive(bridge: DesktopWindowBridge): { active: boolean; arriv
   return state
 }
 
-export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggle: () => void } {
+export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggle: () => void; toggleChat: () => void } {
   const [hidden, setHidden] = useState(false)
   const now = useRef(hidden)
   now.current = hidden
@@ -66,7 +66,12 @@ export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggl
     return () => { for (const off of offs) off?.() }
   }, [bridge, toggle])
 
-  return { hidden, toggle }
+  const toggleChat = useCallback(() => {
+    if (panelOpen.current) bridge.close(PANEL)
+    else bridge.open(PANEL)
+  }, [bridge])
+
+  return { hidden, toggle, toggleChat }
 }
 
 const PRESENCE_MS = 30_000

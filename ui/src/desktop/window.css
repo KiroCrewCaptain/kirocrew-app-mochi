@@ -91,7 +91,31 @@ body:has(.mochi-overlay)::before {
   background: var(--bg-input);
   color: var(--text);
 }
+.mochi-window-bar-tools {
+  gap: 6px;
+  height: 32px;
+  padding: 0 6px 0 14px;
+}
+.mochi-window-bar-tools > span {
+  text-align: start;
+  font-size: 12px;
+  font-weight: 400;
+}
+.mochi-window-bar > .mochi-window-toggle {
+  width: auto;
+  height: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 600;
+}
+.mochi-window-bar > .mochi-window-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
 .mochi-window-body {
+  position: relative;
   flex: 1;
   min-height: 0;
 }
@@ -114,4 +138,20 @@ body:has(.mochi-overlay)::before {
 @keyframes mochiBubbleOut {
   from { opacity: 1; transform: translateY(0); }
   to { opacity: 0; transform: translateY(-8px); }
+}
+/* A row's own buttons show when the pointer or the focus is in it. */
+.mochi-pin:hover, .mochi-pin:focus-within, .mochi-watch:hover {
+  background: var(--bg-input);
+}
+.mochi-pin-off, .mochi-watch-actions {
+  opacity: 0;
+}
+.mochi-watch-actions {
+  max-height: 0;
+  overflow: hidden;
+}
+.mochi-pin:hover .mochi-pin-off, .mochi-pin:focus-within .mochi-pin-off,
+.mochi-watch:hover .mochi-watch-actions, .mochi-watch:focus-within .mochi-watch-actions {
+  opacity: 1;
+  max-height: 32px;
 }

@@ -14,7 +14,10 @@
         }
       },
       "chatPanel": {
-        "dismiss": "閉じる"
+        "dismiss": "閉じる",
+        "pinned_files": "ピン留めファイル",
+        "pins": "ピン留め",
+        "watchlist": "ウォッチリスト"
       },
       "color": {
         "belly": "お腹",
@@ -37,6 +40,9 @@
         "save_preset": "プリセットとして保存",
         "shadows": "影",
         "tummy_paws": "お腹 / 肉球"
+      },
+      "deleteHistory": {
+        "failed": "チャット履歴を削除できませんでした。もう一度お試しください。"
       },
       "editor": {
         "author": "作成者",
@@ -124,10 +130,12 @@
       },
       "menu": {
         "dashboard": "{{productName}} ダッシュボード",
+        "delete_history": "チャット履歴を削除",
         "gallery": "外観ギャラリー",
         "hide": "非表示",
         "quiet_1h": "1時間静か",
         "quiet_resume": "通知を再開 ({{time}} まで静か)",
+        "reset_mochi": "{{name}} をリセット",
         "settings": "設定"
       },
       "mochiPage": {
@@ -215,7 +223,8 @@
       },
       "pinned": {
         "empty_hint": "{{name}}にファイルをピン留めするよう依頼して、追跡したいファイルを指定してください",
-        "unpin": "ピン留め解除"
+        "unpin": "ピン留め解除",
+        "unpin_named": "「{{name}}」のピン留め解除"
       },
       "preset": {
         "black": "黒",
@@ -228,6 +237,21 @@
         "tabby": "トラ猫",
         "tuxedo": "タキシード",
         "white": "白"
+      },
+      "relativeTime": {
+        "days": "{{count}}日前",
+        "hours": "{{count}}時間前",
+        "just_now": "たった今",
+        "minutes": "{{count}}分前"
+      },
+      "reset": {
+        "cancel": "キャンセル",
+        "confirm": "リセット",
+        "desc": "完全リセット: 会話、アクティビティログ、スクリーンショット、すべての学習した環境設定をクリアします。「{{name}}」は完全に最初からやり直します。",
+        "failed": "「{{name}}」をリセットできませんでした。チャットは削除されていません。もう一度お試しください。",
+        "history_kept": "ほかの内容はすべてクリアされましたが、チャットは削除されていません。「リセット」を押すと、チャットも削除されます。",
+        "owner_only": "「{{name}}」をリセットできるのは、この Crew の所有者だけです。",
+        "title": "「{{name}}」をリセットしますか？"
       },
       "settingsPanel": {
         "about": "Mochi について",
@@ -431,6 +455,9 @@
     }
   },
   "components": {
+    "chatInput": {
+      "more_actions": "その他の操作"
+    },
     "confirmDialog": {
       "cancel": "キャンセル"
     }

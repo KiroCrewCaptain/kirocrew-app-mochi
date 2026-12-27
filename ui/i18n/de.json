@@ -14,7 +14,10 @@
         }
       },
       "chatPanel": {
-        "dismiss": "Verwerfen"
+        "dismiss": "Verwerfen",
+        "pinned_files": "Angeheftete Dateien",
+        "pins": "Angeheftet",
+        "watchlist": "Beobachtungsliste"
       },
       "color": {
         "belly": "Bauch",
@@ -37,6 +40,9 @@
         "save_preset": "Als Voreinstellung speichern",
         "shadows": "Schatten",
         "tummy_paws": "Bäuchlein / Ballen"
+      },
+      "deleteHistory": {
+        "failed": "Der Chatverlauf konnte nicht gelöscht werden. Versuche es erneut."
       },
       "editor": {
         "author": "Autor",
@@ -124,10 +130,12 @@
       },
       "menu": {
         "dashboard": "{{productName}}-Dashboard",
+        "delete_history": "Chat-Verlauf löschen",
         "gallery": "Erscheinungsbild-Galerie",
         "hide": "Ausblenden",
         "quiet_1h": "1 Stunde Ruhe",
         "quiet_resume": "Benachrichtigungen fortsetzen (still bis {{time}})",
+        "reset_mochi": "{{name}} zurücksetzen",
         "settings": "Einstellungen"
       },
       "mochiPage": {
@@ -215,7 +223,8 @@
       },
       "pinned": {
         "empty_hint": "Bitte {{name}}, Dateien anzuheften, die du verfolgen möchtest",
-        "unpin": "Lösen"
+        "unpin": "Lösen",
+        "unpin_named": "{{name}} lösen"
       },
       "preset": {
         "black": "Schwarz",
@@ -228,6 +237,21 @@
         "tabby": "Getigert",
         "tuxedo": "Smoking",
         "white": "Weiß"
+      },
+      "relativeTime": {
+        "days": "vor {{count}} Tg.",
+        "hours": "vor {{count}} Std.",
+        "just_now": "gerade eben",
+        "minutes": "vor {{count}} Min."
+      },
+      "reset": {
+        "cancel": "Abbrechen",
+        "confirm": "Zurücksetzen",
+        "desc": "Vollständiges Zurücksetzen: löscht Gespräch, Aktivitätsprotokoll, Screenshots und alle gelernten Einstellungen. „{{name}}“ beginnt völlig neu.",
+        "failed": "„{{name}}“ konnte nicht zurückgesetzt werden. Der Chat wurde nicht gelöscht. Versuche es erneut.",
+        "history_kept": "Alles andere wurde gelöscht, nur der Chat nicht. Drücke „Zurücksetzen“, um auch den Chat zu löschen.",
+        "owner_only": "Nur der Besitzer dieser Crew kann „{{name}}“ zurücksetzen.",
+        "title": "„{{name}}“ zurücksetzen?"
       },
       "settingsPanel": {
         "about": "Über",
@@ -438,6 +462,9 @@
     }
   },
   "components": {
+    "chatInput": {
+      "more_actions": "Weitere Aktionen"
+    },
     "confirmDialog": {
       "cancel": "Abbrechen"
     }

@@ -34,11 +34,11 @@ class PetErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
 
 function PetHost({ bridge }: { bridge: DesktopWindowBridge }) {
   const { active, arrival } = useActive(bridge)
-  const { hidden, toggle } = useHidden(bridge)
+  const { hidden, toggle, toggleChat } = useHidden(bridge)
   usePresence(active, !hidden)
   return (
     <PetErrorBoundary>
-      <PetWidget bridge={bridge} active={active} arrival={arrival} hidden={hidden} onHide={toggle} />
+      <PetWidget bridge={bridge} active={active} arrival={arrival} hidden={hidden} onHide={toggle} onChat={toggleChat} />
     </PetErrorBoundary>
   )
 }

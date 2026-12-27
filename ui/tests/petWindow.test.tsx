@@ -561,6 +561,12 @@ describe('opening the chat', () => {
     act_()
     fireEvent.keyDown(pet(), { key: 'x' })
     expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
+    expect(bridge.close).not.toHaveBeenCalled()
+
+    await bridge.windowChange('panel', true)
+    act_()
+    expect(bridge.open).toHaveBeenCalledTimes(1)
+    expect(bridge.close).toHaveBeenCalledExactlyOnceWith('panel')
   })
 })
 

@@ -14,7 +14,10 @@
         }
       },
       "chatPanel": {
-        "dismiss": "Ignora"
+        "dismiss": "Ignora",
+        "pinned_files": "File fissati",
+        "pins": "Fissati",
+        "watchlist": "Elenco di monitoraggio"
       },
       "color": {
         "belly": "Pancia",
@@ -37,6 +40,9 @@
         "save_preset": "Salva come preset",
         "shadows": "Ombre",
         "tummy_paws": "Pancino / Cuscinetti"
+      },
+      "deleteHistory": {
+        "failed": "Impossibile eliminare la cronologia della chat. Riprova."
       },
       "editor": {
         "author": "Autore",
@@ -124,10 +130,12 @@
       },
       "menu": {
         "dashboard": "Dashboard di {{productName}}",
+        "delete_history": "Elimina cronologia della chat",
         "gallery": "Galleria degli aspetti",
         "hide": "Nascondi",
         "quiet_1h": "Silenzio per 1 ora",
         "quiet_resume": "Riattiva le notifiche (silenzio fino alle {{time}})",
+        "reset_mochi": "Reimposta {{name}}",
         "settings": "Impostazioni"
       },
       "mochiPage": {
@@ -215,7 +223,8 @@
       },
       "pinned": {
         "empty_hint": "Chiedi a {{name}} di aggiungere i file che vuoi tenere d'occhio",
-        "unpin": "Rimuovi"
+        "unpin": "Rimuovi",
+        "unpin_named": "Rimuovi {{name}}"
       },
       "preset": {
         "black": "Nero",
@@ -228,6 +237,21 @@
         "tabby": "Soriano",
         "tuxedo": "Smoking",
         "white": "Bianco"
+      },
+      "relativeTime": {
+        "days": "{{count}} g fa",
+        "hours": "{{count}} h fa",
+        "just_now": "proprio ora",
+        "minutes": "{{count}} min fa"
+      },
+      "reset": {
+        "cancel": "Annulla",
+        "confirm": "Reimposta",
+        "desc": "Reimpostazione completa: cancella conversazione, registro attività, screenshot e tutte le preferenze apprese. «{{name}}» riparte completamente da zero.",
+        "failed": "Impossibile reimpostare «{{name}}». La chat non è stata eliminata. Riprova.",
+        "history_kept": "Tutto il resto è stato cancellato, ma la chat non è stata eliminata. Premi «Reimposta» per eliminare anche la chat.",
+        "owner_only": "Solo il proprietario di questo Crew può reimpostare «{{name}}».",
+        "title": "Reimpostare «{{name}}»?"
       },
       "settingsPanel": {
         "about": "Informazioni",
@@ -445,6 +469,9 @@
     }
   },
   "components": {
+    "chatInput": {
+      "more_actions": "Altre azioni"
+    },
     "confirmDialog": {
       "cancel": "Annulla"
     }

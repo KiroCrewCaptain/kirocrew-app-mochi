@@ -1,6 +1,7 @@
-import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-nKFMl5aw.mjs";
-import { f as ESCAPE_PRIORITY, i as AnimationResolver, n as SpriteRenderer, p as useEscapeLayer, r as LottieRenderer, t as useMenuKeyboard } from "./chunks/useMenuKeyboard-CBnyJVhF.mjs";
-import { N as appFetch, c as fmtDateFields, f as i18nT, n as DEFAULT_PET_NAME, o as resolveActivePackId, r as builtinPackDetail, s as resolvePetName, t as BUILTIN_MOCHI_ID, w as getQuietUntil, x as getPetState } from "./chunks/builtinPacks-DJRSko--.mjs";
+import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-CZN7bg8p.mjs";
+import { n as LottieRenderer, r as AnimationResolver, t as SpriteRenderer } from "./chunks/SpriteRenderer-DUc6O-ME.mjs";
+import { P as appFetch, S as getPetState, T as getQuietUntil, c as fmtDateFields, f as i18nT, n as DEFAULT_PET_NAME, o as resolveActivePackId, r as builtinPackDetail, s as resolvePetName, t as BUILTIN_MOCHI_ID } from "./chunks/builtinPacks-mM3HCszt.mjs";
+import { a as MenuRow, i as MenuLine, r as Menu, t as CHAT } from "./chunks/chat-DNr-e4Iq.mjs";
 import { n as formatShortcut } from "./chunks/shortcut-lD9bXeqF.mjs";
 import { useAppEvents } from "@kirocrew/app-sdk";
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -339,7 +340,11 @@ function useHidden(bridge) {
 	}, [bridge, toggle]);
 	return {
 		hidden,
-		toggle
+		toggle,
+		toggleChat: useCallback(() => {
+			if (panelOpen.current) bridge.close(PANEL);
+			else bridge.open(PANEL);
+		}, [bridge])
 	};
 }
 var PRESENCE_MS = 3e4;
@@ -363,68 +368,7 @@ function usePresence(speaks, shown) {
 }
 // src/pet/PetMenu.tsx
 /** The menu a right-click on the pet opens. */
-/** Mochi's own chat, which the dashboard is opened on. */
-var CHAT = "mochi";
-function Row({ label, Icon, shortcut, onPick }) {
-	return /* @__PURE__ */ jsx("div", {
-		role: "menuitem",
-		tabIndex: 0,
-		onClick: onPick,
-		onKeyDown: (e) => {
-			if (e.key === "Enter" || e.key === " ") {
-				e.preventDefault();
-				e.stopPropagation();
-				onPick();
-			}
-		},
-		style: {
-			padding: "6px 16px",
-			fontSize: 12,
-			cursor: "pointer",
-			color: "var(--text)"
-		},
-		onMouseEnter: (e) => {
-			e.currentTarget.style.background = "rgba(255,255,255,0.1)";
-		},
-		onMouseLeave: (e) => {
-			e.currentTarget.style.background = "transparent";
-		},
-		children: /* @__PURE__ */ jsxs("span", {
-			style: {
-				display: "flex",
-				alignItems: "center",
-				gap: 8
-			},
-			children: [
-				/* @__PURE__ */ jsx("span", {
-					style: {
-						width: 14,
-						display: "inline-flex",
-						alignItems: "center",
-						justifyContent: "center",
-						flexShrink: 0,
-						opacity: .85
-					},
-					children: /* @__PURE__ */ jsx(Icon, { size: 13 })
-				}),
-				label,
-				shortcut && /* @__PURE__ */ jsx("span", {
-					style: {
-						marginLeft: "auto",
-						paddingLeft: 16,
-						fontSize: 11,
-						color: "var(--text-muted)",
-						flexShrink: 0
-					},
-					children: shortcut
-				})
-			]
-		})
-	});
-}
 function PetMenu({ at, bridge, onHide, onFailed, onClose }) {
-	const ref = useRef(null);
-	const [place, setPlace] = useState(at);
 	const [quietUntil, setQuietUntil] = useState(0);
 	const [hideKeys, setHideKeys] = useState("");
 	useEffect(() => {
@@ -440,34 +384,6 @@ function PetMenu({ at, bridge, onHide, onFailed, onClose }) {
 			alive = false;
 		};
 	}, [bridge]);
-	useMenuKeyboard({
-		enabled: true,
-		containerRef: ref
-	});
-	useEscapeLayer(true, onClose, ESCAPE_PRIORITY.menu);
-	useLayoutEffect(() => {
-		const box = ref.current?.getBoundingClientRect();
-		if (!box) return;
-		setPlace({
-			x: at.x + box.width > window.innerWidth ? Math.max(0, at.x - box.width) : at.x,
-			y: at.y + box.height > window.innerHeight ? Math.max(0, at.y - box.height) : at.y
-		});
-	}, [
-		at,
-		quietUntil,
-		hideKeys
-	]);
-	useEffect(() => {
-		const outside = (e) => {
-			if (!ref.current?.contains(e.target)) onClose();
-		};
-		window.addEventListener("mousedown", outside, true);
-		window.addEventListener("blur", onClose);
-		return () => {
-			window.removeEventListener("mousedown", outside, true);
-			window.removeEventListener("blur", onClose);
-		};
-	}, [onClose]);
 	const pick = (action) => () => {
 		onClose();
 		action();
@@ -475,61 +391,41 @@ function PetMenu({ at, bridge, onHide, onFailed, onClose }) {
 	const quiet = (minutes) => pick(() => {
 		setQuiet(minutes).catch(onFailed);
 	});
-	return /* @__PURE__ */ jsxs("div", {
-		ref,
-		role: "menu",
-		style: {
-			position: "fixed",
-			left: place.x,
-			top: place.y,
-			zIndex: 99999,
-			minWidth: 160,
-			padding: "4px 0",
-			background: "var(--bg-elevated)",
-			border: "1px solid var(--border)",
-			borderRadius: 6,
-			boxShadow: "0 4px 12px var(--shadow)",
-			whiteSpace: "nowrap"
-		},
+	return /* @__PURE__ */ jsxs(Menu, {
+		at,
+		onClose,
 		children: [
-			/* @__PURE__ */ jsx(Row, {
+			/* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.gallery"),
 				Icon: Palette,
 				onPick: pick(() => bridge.open("avatar"))
 			}),
-			/* @__PURE__ */ jsx(Row, {
+			/* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.settings"),
 				Icon: Settings,
 				onPick: pick(() => bridge.open("settings"))
 			}),
-			/* @__PURE__ */ jsx(Row, {
+			/* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.dashboard"),
 				Icon: LayoutDashboard,
 				onPick: pick(() => {
 					bridge.showSession?.(CHAT);
 				})
 			}),
-			/* @__PURE__ */ jsx("div", {
-				role: "separator",
-				style: {
-					height: 1,
-					background: "var(--border)",
-					margin: "2px 0"
-				}
-			}),
-			quietUntil > 0 ? /* @__PURE__ */ jsx(Row, {
+			/* @__PURE__ */ jsx(MenuLine, {}),
+			quietUntil > 0 ? /* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.quiet_resume", { time: fmtDateFields(quietUntil, {
 					hour: "2-digit",
 					minute: "2-digit"
 				}) }),
 				Icon: Bell,
 				onPick: quiet(0)
-			}) : /* @__PURE__ */ jsx(Row, {
+			}) : /* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.quiet_1h"),
 				Icon: BellOff,
 				onPick: quiet(60)
 			}),
-			/* @__PURE__ */ jsx(Row, {
+			/* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.hide"),
 				Icon: EyeOff,
 				shortcut: hideKeys,
@@ -908,7 +804,7 @@ function PetArt({ source, sprite, title }) {
 		draggable: false
 	});
 }
-function PetWidget({ bridge, active, arrival, hidden, onHide }) {
+function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }) {
 	const shown = active && !hidden;
 	const [pos, setPos] = useState(savedPosition);
 	const at = useRef(pos);
@@ -1052,7 +948,7 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 	if (!shown) return null;
 	const openChat = () => {
 		wake();
-		bridge.open(PANEL);
+		onChat();
 	};
 	const doing = gait ? "walking" : state;
 	const source = edge && !gait ? look.art.resolvePeek(doing) : look.art.resolve(doing, gait ? "neutral" : mood);
@@ -1151,14 +1047,15 @@ var PetErrorBoundary = class extends Component {
 };
 function PetHost({ bridge }) {
 	const { active, arrival } = useActive(bridge);
-	const { hidden, toggle } = useHidden(bridge);
+	const { hidden, toggle, toggleChat } = useHidden(bridge);
 	usePresence(active, !hidden);
 	return /* @__PURE__ */ jsx(PetErrorBoundary, { children: /* @__PURE__ */ jsx(PetWidget, {
 		bridge,
 		active,
 		arrival,
 		hidden,
-		onHide: toggle
+		onHide: toggle,
+		onChat: toggleChat
 	}) });
 }
 function PetWindow() {

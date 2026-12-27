@@ -17,7 +17,7 @@ import { PetBubble, useBubble } from './PetBubble'
 import { PetMenu } from './PetMenu'
 import { useDrag } from './useDrag'
 import { useLook } from './useLook'
-import { PANEL, type Arrival } from './useOverlay'
+import type { Arrival } from './useOverlay'
 import { usePetState } from './usePetState'
 import { useWalking } from './useWalking'
 
@@ -38,12 +38,14 @@ function PetArt({ source, sprite, title }: { source: AnimationSource; sprite?: S
   return <img src={source.uri} alt="" title={title} width={PET_SIZE} height={PET_SIZE} draggable={false} />
 }
 
-export function PetWidget({ bridge, active, arrival, hidden, onHide }: {
+export function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }: {
   bridge: DesktopWindowBridge
   active: boolean
   arrival: Arrival | null
   hidden: boolean
   onHide: () => void
+  /** Open the chat, or close it when it is open. */
+  onChat: () => void
 }) {
   const shown = active && !hidden
   const [pos, setPos] = useState(savedPosition)
@@ -170,7 +172,7 @@ export function PetWidget({ bridge, active, arrival, hidden, onHide }: {
 
   const openChat = () => {
     wake()
-    bridge.open(PANEL)
+    onChat()
   }
   const doing = gait ? 'walking' : state
   const source = edge && !gait ? look.art.resolvePeek(doing) : look.art.resolve(doing, gait ? 'neutral' : mood)

@@ -1,4 +1,4 @@
-import { f as i18nT } from "./builtinPacks-DJRSko--.mjs";
+import { f as i18nT } from "./builtinPacks-mM3HCszt.mjs";
 // src/i18nKeys.ts
 /**
 * Full literal translation keys for Mochi's runtime discriminants.
@@ -51,6 +51,11 @@ var WATCH_STATUS_KEY = {
 	failed: "apps.mochi.watchPanel.status.failed",
 	triggered: "apps.mochi.watchPanel.status.triggered",
 	watching: "apps.mochi.watchPanel.status.watching"
+};
+var WATCH_PRIORITY_KEY = {
+	high: "apps.mochi.watchPanel.priority.high",
+	low: "apps.mochi.watchPanel.priority.low",
+	normal: "apps.mochi.watchPanel.priority.normal"
 };
 /**
 * Activity-log entry kinds.
@@ -114,6 +119,11 @@ function watchStatusLabel(status) {
 	const k = status;
 	return WATCH_STATUS_KEY[k] ? i18nT(WATCH_STATUS_KEY[k]) : status;
 }
+/** Localized watch-item priority, falling back to the raw priority. */
+function watchPriorityLabel(priority) {
+	const k = priority;
+	return WATCH_PRIORITY_KEY[k] ? i18nT(WATCH_PRIORITY_KEY[k]) : priority;
+}
 /** Localized activity-log entry kind, falling back to the raw kind. */
 function activityTypeLabel(type) {
 	const k = type;
@@ -124,4 +134,4 @@ function watchKindLabel(kind) {
 	const k = kind;
 	return WATCH_KIND_KEY[k] ? i18nT(WATCH_KIND_KEY[k]) : kind;
 }
-export { watchKindLabel as a, stateLabel as i, moodLabel as n, watchStatusLabel as o, slotLabel as r, activityTypeLabel as t };
+export { watchKindLabel as a, stateLabel as i, moodLabel as n, watchPriorityLabel as o, slotLabel as r, watchStatusLabel as s, activityTypeLabel as t };

@@ -14,7 +14,10 @@
         }
       },
       "chatPanel": {
-        "dismiss": "Kapat"
+        "dismiss": "Kapat",
+        "pinned_files": "Sabitlenmiş Dosyalar",
+        "pins": "Sabitlenenler",
+        "watchlist": "İzleme listesi"
       },
       "color": {
         "belly": "Karın",
@@ -37,6 +40,9 @@
         "save_preset": "Hazır ayar olarak kaydet",
         "shadows": "Gölgeler",
         "tummy_paws": "Karın / Pati yastıkları"
+      },
+      "deleteHistory": {
+        "failed": "Sohbet geçmişi silinemedi. Yeniden deneyin."
       },
       "editor": {
         "author": "Yazar",
@@ -124,10 +130,12 @@
       },
       "menu": {
         "dashboard": "{{productName}} Panosu",
+        "delete_history": "Sohbet geçmişini sil",
         "gallery": "Görünüm galerisi",
         "hide": "Gizle",
         "quiet_1h": "1 saat sessiz kal",
         "quiet_resume": "Bildirimleri sürdür ({{time}} saatine kadar sessiz)",
+        "reset_mochi": "Sıfırla: {{name}}",
         "settings": "Ayarlar"
       },
       "mochiPage": {
@@ -215,7 +223,8 @@
       },
       "pinned": {
         "empty_hint": "{{name}} ile konuşup izlemek istediğiniz dosyaları sabitlemesini isteyin",
-        "unpin": "Sabitlemeyi kaldır"
+        "unpin": "Sabitlemeyi kaldır",
+        "unpin_named": "{{name}} dosyasının sabitlemesini kaldır"
       },
       "preset": {
         "black": "Siyah",
@@ -228,6 +237,21 @@
         "tabby": "Tekir",
         "tuxedo": "Smokin",
         "white": "Beyaz"
+      },
+      "relativeTime": {
+        "days": "{{count}} gün önce",
+        "hours": "{{count}} sa önce",
+        "just_now": "az önce",
+        "minutes": "{{count}} dk önce"
+      },
+      "reset": {
+        "cancel": "İptal",
+        "confirm": "Sıfırla",
+        "desc": "Tam sıfırlama: konuşmayı, etkinlik günlüğünü, ekran görüntülerini ve öğrenilen tüm tercihleri temizler. “{{name}}” tamamen baştan başlar.",
+        "failed": "“{{name}}” sıfırlanamadı. Sohbet silinmedi. Yeniden deneyin.",
+        "history_kept": "Diğer her şey temizlendi ama sohbet silinmedi. Sohbeti de silmek için “Sıfırla”ya basın.",
+        "owner_only": "“{{name}}” yalnızca bu Crew'un sahibi tarafından sıfırlanabilir.",
+        "title": "“{{name}}” sıfırlansın mı?"
       },
       "settingsPanel": {
         "about": "Hakkında",
@@ -438,6 +462,9 @@
     }
   },
   "components": {
+    "chatInput": {
+      "more_actions": "Diğer eylemler"
+    },
     "confirmDialog": {
       "cancel": "İptal"
     }

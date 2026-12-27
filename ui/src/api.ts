@@ -136,6 +136,11 @@ export function getWatchlist(): Promise<{ items: WatchItem[] }> {
   return request('/watchlist')
 }
 
+/** Archive and remove every finished item. */
+export function clearFinishedWatches(): Promise<unknown> {
+  return post('/watchlist/clear-completed', {})
+}
+
 export function updateWatchlist(params: {
   add?: AddWatchItemParams[]
   cancel?: string[]
