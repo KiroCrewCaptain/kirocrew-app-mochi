@@ -55,11 +55,11 @@ jobs:
       - name: Run tests
         run: python -m pytest
 
-  # The dashboard page is a committed ESM bundle (ui/dist/index.mjs): a Kiro Crew
-  # install is a plain clone with no build step. This job proves the committed
-  # bundle is exactly what the committed source builds.
+  # The dashboard page and the desktop windows are committed ESM bundles
+  # (ui/dist/): a Kiro Crew install is a plain clone with no build step. This job
+  # proves the committed bundles are exactly what the committed source builds.
   ui:
-    name: UI (typecheck, test, reproducible bundle)
+    name: UI (typecheck, test, reproducible bundles)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -86,14 +86,14 @@ jobs:
       - name: Build
         run: npm run build
 
-      # The built bundle, for a change that touches ui/src or ui/i18n: commit this
-      # artifact's index.mjs as ui/dist/index.mjs, so the next run's check below
-      # is empty. The bundle is never built by hand.
-      - name: Upload the built bundle
+      # The built bundles, for a change that touches ui/src or ui/i18n: commit this
+      # artifact's files as ui/dist/, so the next run's check below is empty. The
+      # bundles are never built by hand.
+      - name: Upload the built bundles
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ui-dist
-          path: ui/dist/index.mjs
+          path: ui/dist/
           if-no-files-found: error
           retention-days: 7
 

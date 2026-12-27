@@ -241,6 +241,18 @@ def test_the_page_entry_is_committed() -> None:
     assert (APP_ROOT / "ui" / _manifest()["ui"]["entry"]).is_file()
 
 
+def test_the_window_entries_are_committed() -> None:
+    """The windows already built here, which no manifest block opens yet."""
+    assert {path.name for path in DIST.glob("*.mjs")} == {"index.mjs", "avatar.mjs"}
+
+
+def test_the_bundled_packages_have_their_notices() -> None:
+    package = json.loads((APP_ROOT / "ui" / "package.json").read_text(encoding="utf-8"))
+    notices = (APP_ROOT / "THIRD-PARTY-NOTICES").read_text(encoding="utf-8")
+    for name, version in package["dependencies"].items():
+        assert f"{name} {version} (" in notices, name
+
+
 def test_the_bundles_import_only_host_modules_and_their_own_chunks() -> None:
     bundles = _bundles()
     assert bundles

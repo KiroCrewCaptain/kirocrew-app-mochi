@@ -13,6 +13,98 @@
           "system": "系统"
         }
       },
+      "chatPanel": {
+        "dismiss": "忽略"
+      },
+      "color": {
+        "belly": "腹部",
+        "body_fur": "身体/毛色",
+        "body_outline": "身体轮廓",
+        "chin_legs": "下巴/腿部",
+        "current_effect": "当前效果",
+        "customize_btn": "自定义颜色",
+        "delete": "删除",
+        "ears_shadow": "耳朵/阴影",
+        "final": "最终",
+        "hide_btn": "收起颜色",
+        "inner_ear": "内耳",
+        "manual": "手动调色",
+        "outlines": "轮廓/眼睛",
+        "paws": "爪子",
+        "presets": "预设",
+        "prompt_name": "预设名称",
+        "reset": "重置",
+        "save_preset": "保存为预设",
+        "shadows": "阴影细节",
+        "tummy_paws": "肚皮/爪垫"
+      },
+      "editor": {
+        "author": "作者",
+        "author_placeholder": "你的名字",
+        "author_unknown": "未知",
+        "cancel": "取消",
+        "clear": "清空",
+        "create_success": "创建外观包成功",
+        "create_title": "创建新外观包",
+        "desc_placeholder": "例如：一只可爱的橘猫、一个像素机器人、一只毛茸茸的兔子…",
+        "description": "形象描述",
+        "edit_title": "编辑外观包",
+        "flip_x": "水平翻转",
+        "missing": "缺少： {{states}}",
+        "moods": "心情动画",
+        "name": "名称 *",
+        "name_placeholder": "我的自定义 Mochi",
+        "optional": "可选",
+        "optional_states": "探头动画",
+        "overwrite": "覆盖",
+        "peek_hint": "宠物从屏幕边缘探头时使用。未设置则使用待机/思考动画。",
+        "required_states": "必需状态",
+        "save": "保存",
+        "save_as": "覆盖当前还是保存为新的？",
+        "save_new": "保存为新的",
+        "save_success": "保存外观包成功",
+        "saving": "保存中…",
+        "select_file": "选择文件",
+        "size_hint": "推荐尺寸：128×128px SVG 或 Lottie JSON",
+        "use_same_as": "使用与其他状态相同的动画"
+      },
+      "error": {
+        "panel_body": "聊天面板遇到意外错误。你可以重新加载，不会丢失当前会话。",
+        "panel_retry": "重新加载面板",
+        "panel_title": "出错了"
+      },
+      "errors": {
+        "apply_pack": "应用外观包失败",
+        "create_sprite_pack": "创建精灵图包失败",
+        "delete": "删除失败",
+        "export": "导出失败",
+        "import": "导入失败",
+        "import_file": "导入文件失败",
+        "invalid_file": "文件无效",
+        "load_pack_data": "加载外观包数据失败",
+        "load_pack_detail": "加载外观包详情失败",
+        "load_packs": "加载外观包失败",
+        "save": "保存失败"
+      },
+      "gallery": {
+        "active": "使用中",
+        "apply": "应用",
+        "built_in": "内置",
+        "create_new": "创建 SVG/Lottie 外观包",
+        "custom": "自定义",
+        "delete": "删除",
+        "delete_confirm": "确定要删除外观包“{{name}}”吗？此操作不可撤销。",
+        "edit": "编辑",
+        "empty": "暂无外观包",
+        "export": "导出",
+        "export_success": "导出成功",
+        "import_bundle": "导入外观包",
+        "import_success": "导入成功",
+        "loading": "加载中…",
+        "moods": "心情动画",
+        "states": "状态动画",
+        "title": "外观画廊"
+      },
       "instances": {
         "blurb": "Mochi 只有一只，而每个 {{productName}} 都各自跑着一个。选一个让它去陪 —— 列表只显示当前已连接的实例。",
         "connecting": "正在连接…",
@@ -92,9 +184,54 @@
         "scared": "害怕",
         "sleepy": "困困"
       },
+      "petdex": {
+        "by_name": "按名称或链接",
+        "cancel": "取消",
+        "choose_file": "选择文件…",
+        "failed": "无法导入该宠物",
+        "fetch": "获取",
+        "fetching": "获取中…",
+        "imported_desc": "从 petdex.dev 导入的宠物（{{slug}}）。",
+        "installed": "本机已安装",
+        "name_placeholder": "boba，或粘贴 petdex.dev/pets/… 链接",
+        "network_note": "将从 petdex.dev 下载该宠物。只有你输入的名称会离开本机。",
+        "none_installed": "在 ~/.codex/pets 里没找到宠物。可用命令安装：npx petdex install <名称>",
+        "own_file": "我已经有文件",
+        "own_file_hint": "也可以直接选本地的精灵图。如果它用的是 petdex 布局，映射会自动预填。",
+        "title": "从 Petdex 导入",
+        "unavailable": "当前版本不支持 Petdex 导入"
+      },
       "pinned": {
         "empty_hint": "让 {{name}} 帮你钉住想追踪的文件",
         "unpin": "取消钉住"
+      },
+      "preset": {
+        "black": "黑猫",
+        "british_shorthair": "英短蓝猫",
+        "calico": "三花猫",
+        "orange_tabby": "橘猫",
+        "ragdoll": "布偶猫",
+        "russian_blue": "俄罗斯蓝猫",
+        "siamese": "暹罗猫",
+        "tabby": "虎斑猫",
+        "tuxedo": "奶牛猫",
+        "white": "白猫"
+      },
+      "sprite": {
+        "change_file": "更换文件",
+        "dimensions": "（{{w}}×{{h}}px → {{cols}} 列 × {{rows}} 行）",
+        "edit_title": "编辑精灵图外观",
+        "fps": "FPS",
+        "frame_height": "帧高",
+        "frame_width": "帧宽",
+        "frames_short": "{{count}} 帧",
+        "offset_y": "Y 偏移",
+        "petdex_prefilled": "这张图符合 petdex.dev 的布局，下面的动作映射已按约定预填。请逐项确认，不对的可以直接改。",
+        "preview": "原图预览",
+        "row_n": "第 {{n}} 行",
+        "rows": "行数",
+        "select_file": "选择精灵图",
+        "title": "创建精灵图外观包"
       },
       "state": {
         "approval_pending": "等待审批中",
@@ -190,6 +327,11 @@
         },
         "title": "监控列表"
       }
+    }
+  },
+  "components": {
+    "confirmDialog": {
+      "cancel": "取消"
     }
   }
 }

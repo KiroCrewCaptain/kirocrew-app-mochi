@@ -1,11 +1,12 @@
 /**
- * The two dashboard formatters Mochi's page uses that the App Kit SDK does not
- * export (`fmtDateFields`, `fmtPercent`), with the dashboard's own behaviour
- * (`website/src/i18n/format.ts` in Kiro Crew): the host's active language,
+ * The dashboard formatters Mochi uses that the App Kit SDK does not export
+ * (`fmtDateFields`, `fmtPercent`, `fmtList`), with the dashboard's own behaviour
+ * (`website/src/i18n/format.ts` in Kiro Crew): the language in use,
  * `localeMatcher: 'lookup'`, and a dash for a value that cannot be shown. The
  * SDK's `fmtNumber`, `fmtDate` and `activeLocale` are the host's own.
  */
-import { activeLocale, fmtNumber } from '@kirocrew/app-sdk'
+import { fmtNumber } from '@kirocrew/app-sdk'
+import { currentLocale } from './i18n'
 
 export type NumberOptions = Omit<Intl.NumberFormatOptions, 'localeMatcher'>
 export type DateOptions = Omit<Intl.DateTimeFormatOptions, 'localeMatcher'>
@@ -16,15 +17,6 @@ const NO_VALUE = '\u2014'
 
 /** A millisecond timestamp below this is read as seconds, as the dashboard does. */
 const SECONDS_CEILING = 1e11
-
-function locale(): string {
-  try {
-    const value = activeLocale()
-    return typeof value === 'string' && value ? value : 'en'
-  } catch {
-    return 'en'
-  }
-}
 
 const formatters = new Map<string, unknown>()
 
@@ -52,7 +44,7 @@ function toDate(value: Date | string | number | null | undefined): Date | null {
 function dateTime(value: Date | string | number | null | undefined, options: DateOptions): string {
   const d = toDate(value)
   if (!d) return NO_VALUE
-  const lng = locale()
+  const lng = currentLocale()
   return memo('datetime', lng, options, () =>
     new Intl.DateTimeFormat(lng, { localeMatcher: 'lookup', ...options }),
   ).format(d)
@@ -70,4 +62,12 @@ export function fmtDateFields(
   options: DateFieldOptions,
 ): string {
   return dateTime(value, options)
+}
+
+/** A list in the language's own form (`a, b, and c`), without its empty items. */
+export function fmtList(items: readonly string[]): string {
+  const lng = currentLocale()
+  return memo('list', lng, null, () =>
+    new Intl.ListFormat(lng, { localeMatcher: 'lookup' }),
+  ).format(items.filter((item) => item !== ''))
 }

@@ -13,6 +13,21 @@ afterEach(() => {
   resetStubSdk()
 })
 
+// The Lottie player starts a timer when it is imported, which outlives a test and
+// fires after the document is gone. A test that needs a clip's events mocks its own.
+function lottiePlayerMock() {
+  return {
+    default: {
+      loadAnimation: vi.fn(() => ({
+        destroy: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    },
+  }
+}
+vi.mock('lottie-web', lottiePlayerMock)
+vi.mock('lottie-web/build/player/lottie_light', lottiePlayerMock)
 
 
 // jsdom polyfill: PointerEvent. Radix UI (@radix-ui/react-dropdown-menu,

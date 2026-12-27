@@ -170,8 +170,8 @@ window. If that does not bring it back, check that Mochi is enabled in
 The backend (the owner loop, its stores and the routes) runs inside the Kiro
 Crew gateway through the manifest's `backend.hooks`; `backend/mcp_launch.py`
 starts the stdio MCP server its agents call; `agents/` holds the two agents and
-their skills; `ui/` is the dashboard page, built to the committed
-`ui/dist/index.mjs`. [PORTING.md](PORTING.md) records how this repository was
+their skills; `ui/` is the dashboard page and the Avatars window, built to the
+committed `ui/dist/`. [PORTING.md](PORTING.md) records how this repository was
 moved out of Kiro Crew's built-ins and the public Kiro Crew seams it reaches.
 
 ### Install from a clone

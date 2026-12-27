@@ -42,7 +42,7 @@ describe('the catalogs', () => {
     const missing: string[] = []
     for (const file of files(SRC)) {
       const src = readFileSync(file, 'utf8')
-      for (const m of src.matchAll(/['"`](apps\.mochi\.[A-Za-z0-9_.]+)['"`]/g)) {
+      for (const m of src.matchAll(/['"`]((?:apps\.mochi|components)\.[A-Za-z0-9_.]+)['"`]/g)) {
         const key = m[1]
         if (key.endsWith('.')) continue
         const known = EN.has(key) || [...EN.keys()].some((k) => k.startsWith(`${key}_`) || k.startsWith(`${key}.`))

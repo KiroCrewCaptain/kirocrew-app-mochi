@@ -1,10 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// The module the dashboard lazy-imports: the page (`ui.entry`, `dist/index.mjs`).
+// The modules the dashboard lazy-imports: the page (`ui.entry`, `dist/index.mjs`)
+// and one per desktop window.
 // Every host module is EXTERNAL: the dashboard's import map resolves these seven
 // bare specifiers to its own instances (one React, one query client, one SDK), so
-// nothing the host provides is bundled twice.
+// nothing the host provides is bundled twice. Code the entries share is split into
+// `dist/chunks/`, which each entry imports by a relative path.
 // tests/test_manifest_contract.py pins that the built files import nothing else.
 export const HOST_MODULES = [
   'react',
@@ -18,6 +20,7 @@ export const HOST_MODULES = [
 
 export const ENTRIES = {
   index: 'src/entries/index.tsx',
+  avatar: 'src/entries/avatar.tsx',
 }
 
 export default defineConfig({

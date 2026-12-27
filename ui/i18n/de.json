@@ -13,6 +13,98 @@
           "system": "System"
         }
       },
+      "chatPanel": {
+        "dismiss": "Verwerfen"
+      },
+      "color": {
+        "belly": "Bauch",
+        "body_fur": "Körper / Fell",
+        "body_outline": "Körperkontur",
+        "chin_legs": "Kinn / Beine",
+        "current_effect": "Aktuell",
+        "customize_btn": "Farben anpassen",
+        "delete": "Löschen",
+        "ears_shadow": "Ohren / Schatten",
+        "final": "endgültig",
+        "hide_btn": "Farben ausblenden",
+        "inner_ear": "Innenohr",
+        "manual": "Manuell",
+        "outlines": "Konturen / Augen",
+        "paws": "Pfoten",
+        "presets": "Voreinstellungen",
+        "prompt_name": "Name der Voreinstellung",
+        "reset": "Zurücksetzen",
+        "save_preset": "Als Voreinstellung speichern",
+        "shadows": "Schatten",
+        "tummy_paws": "Bäuchlein / Ballen"
+      },
+      "editor": {
+        "author": "Autor",
+        "author_placeholder": "Dein Name",
+        "author_unknown": "Unbekannt",
+        "cancel": "Abbrechen",
+        "clear": "Leeren",
+        "create_success": "Paket erstellt",
+        "create_title": "Neues Paket erstellen",
+        "desc_placeholder": "z. B. eine niedliche orange Katze, ein Pixel-Roboter, ein flauschiger Hase...",
+        "description": "Charakterbeschreibung",
+        "edit_title": "Paket bearbeiten",
+        "flip_x": "Horizontal spiegeln",
+        "missing": "Fehlt: {{states}}",
+        "moods": "Stimmungs-Animationen",
+        "name": "Name *",
+        "name_placeholder": "Mein eigenes Mochi",
+        "optional": "Optional",
+        "optional_states": "Späh-Animationen",
+        "overwrite": "Überschreiben",
+        "peek_hint": "Wird verwendet, wenn das Haustier vom Bildschirmrand hervorlugt. Fällt auf Leerlauf/Denken zurück, wenn nicht festgelegt.",
+        "required_states": "Erforderliche Zustände",
+        "save": "Speichern",
+        "save_as": "Vorhandenes überschreiben oder als neu speichern?",
+        "save_new": "Als neu speichern",
+        "save_success": "Paket gespeichert",
+        "saving": "Speichern…",
+        "select_file": "Datei auswählen",
+        "size_hint": "Empfohlen: 128×128px SVG oder Lottie JSON",
+        "use_same_as": "Dieselbe Animation wie ein anderer Zustand verwenden"
+      },
+      "error": {
+        "panel_body": "Im Chat-Panel ist ein unerwarteter Fehler aufgetreten. Du kannst es neu laden, ohne deine Sitzung zu verlieren.",
+        "panel_retry": "Panel neu laden",
+        "panel_title": "Etwas ist schiefgelaufen"
+      },
+      "errors": {
+        "apply_pack": "Paket konnte nicht angewendet werden",
+        "create_sprite_pack": "Sprite-Paket konnte nicht erstellt werden",
+        "delete": "Löschen fehlgeschlagen",
+        "export": "Export fehlgeschlagen",
+        "import": "Import fehlgeschlagen",
+        "import_file": "Datei konnte nicht importiert werden",
+        "invalid_file": "Ungültige Datei",
+        "load_pack_data": "Paketdaten konnten nicht geladen werden",
+        "load_pack_detail": "Paketdetails konnten nicht geladen werden",
+        "load_packs": "Pakete konnten nicht geladen werden",
+        "save": "Speichern fehlgeschlagen"
+      },
+      "gallery": {
+        "active": "Aktiv",
+        "apply": "Anwenden",
+        "built_in": "Integriert",
+        "create_new": "SVG/Lottie-Paket erstellen",
+        "custom": "Benutzerdefiniert",
+        "delete": "Löschen",
+        "delete_confirm": "Erscheinungsbild-Paket „{{name}}“ löschen? Kann nicht rückgängig gemacht werden.",
+        "edit": "Bearbeiten",
+        "empty": "Keine Erscheinungsbild-Pakete",
+        "export": "Exportieren",
+        "export_success": "Erfolgreich exportiert",
+        "import_bundle": "Paket importieren",
+        "import_success": "Erfolgreich importiert",
+        "loading": "Wird geladen…",
+        "moods": "Stimmungs-Animationen",
+        "states": "Zustands-Animationen",
+        "title": "Erscheinungsbild-Galerie"
+      },
       "instances": {
         "blurb": "Mochi ist ein einzelnes Haustier, und jedes {{productName}} hat sein eigenes. Wähle, wem es Gesellschaft leistet — nur gerade verbundene Instanzen werden angezeigt.",
         "connecting": "wird verbunden…",
@@ -92,9 +184,54 @@
         "scared": "Verängstigt",
         "sleepy": "Schläfrig"
       },
+      "petdex": {
+        "by_name": "Nach Name oder Link",
+        "cancel": "Abbrechen",
+        "choose_file": "Datei auswählen…",
+        "failed": "Dieses Haustier konnte nicht importiert werden",
+        "fetch": "Haustier holen",
+        "fetching": "Wird geholt…",
+        "imported_desc": "Ein von petdex.dev importiertes Haustier ({{slug}}).",
+        "installed": "Bereits auf diesem Gerät",
+        "name_placeholder": "boba — oder ein petdex.dev/pets/...-Link",
+        "network_note": "Lädt das Haustier von petdex.dev herunter. Nur der eingegebene Name verlässt dieses Gerät.",
+        "none_installed": "Keine Haustiere in ~/.codex/pets gefunden. Installiere welche mit: npx petdex install <name>",
+        "own_file": "Habe die Dateien bereits",
+        "own_file_hint": "Wähle stattdessen ein Spritesheet von der Festplatte. Wenn es das petdex-Layout verwendet, werden die Zeilen für dich zugeordnet.",
+        "title": "Aus Petdex importieren",
+        "unavailable": "Der Petdex-Import ist in diesem Build nicht verfügbar"
+      },
       "pinned": {
         "empty_hint": "Bitte {{name}}, Dateien anzuheften, die du verfolgen möchtest",
         "unpin": "Lösen"
+      },
+      "preset": {
+        "black": "Schwarz",
+        "british_shorthair": "British Kurzhaar",
+        "calico": "Glückskatze",
+        "orange_tabby": "Orange getigert",
+        "ragdoll": "Ragdoll",
+        "russian_blue": "Russisch Blau",
+        "siamese": "Siam",
+        "tabby": "Getigert",
+        "tuxedo": "Smoking",
+        "white": "Weiß"
+      },
+      "sprite": {
+        "change_file": "Datei ändern",
+        "dimensions": "({{w}}×{{h}}px → {{cols}} Spalten × {{rows}} Zeilen)",
+        "edit_title": "Sprite-Paket bearbeiten",
+        "fps": "FPS",
+        "frame_height": "Bildhöhe",
+        "frame_width": "Bildbreite",
+        "frames_short": "{{count}}f",
+        "offset_y": "Y-Versatz",
+        "petdex_prefilled": "Dieses Sheet entspricht dem petdex.dev-Layout, daher wurden die Zeilen unten für dich zugeordnet. Prüfe jede und ändere, was falsch aussieht.",
+        "preview": "Quellbild",
+        "row_n": "Zeile {{n}}",
+        "rows": "Zeilen",
+        "select_file": "Sprite-Sheet auswählen",
+        "title": "Sprite-Paket erstellen"
       },
       "state": {
         "approval_pending": "Genehmigung ausstehend",
@@ -197,6 +334,11 @@
         },
         "title": "Beobachtungsliste"
       }
+    }
+  },
+  "components": {
+    "confirmDialog": {
+      "cancel": "Abbrechen"
     }
   }
 }

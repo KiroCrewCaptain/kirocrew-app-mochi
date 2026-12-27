@@ -69,7 +69,15 @@ export function localeChain(locale: string): string[] {
   return chain
 }
 
+let languageOverride = ''
+
+/** Read a locale other than the dashboard's; `''`, or one not shipped here, follows the dashboard. */
+export function setLanguageOverride(locale: string): void {
+  languageOverride = own(CATALOGS, locale) ? locale : ''
+}
+
 export function currentLocale(): string {
+  if (languageOverride) return languageOverride
   try {
     const locale = activeLocale()
     return typeof locale === 'string' && locale ? locale : 'en'
