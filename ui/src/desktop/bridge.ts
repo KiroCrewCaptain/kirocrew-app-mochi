@@ -40,3 +40,17 @@ export function listenForChanges(bridge: DesktopWindowBridge): () => void {
     if (changed === 'settings' || changed === 'packs') emit(changed)
   }) ?? (() => {})
 }
+
+let closeRequest: (() => void) | null = null
+
+/** Decide what the title bar's close button does, until the returned call. */
+export function onCloseRequest(cb: () => void): () => void {
+  closeRequest = cb
+  return () => { if (closeRequest === cb) closeRequest = null }
+}
+
+/** Close this window, or ask the page first when it has something to say. */
+export function requestClose(): void {
+  if (closeRequest) closeRequest()
+  else desktopBridge()?.close()
+}

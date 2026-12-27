@@ -150,6 +150,24 @@ export function getStats(): Promise<CompanionStats> {
   return request('/stats')
 }
 
+/** How many background runs Mochi made, from the count its limits use. */
+export interface BgUsage { runsThisHour: number; runsToday: number; runs7d: number }
+
+export function getBgUsage(): Promise<{ usage: BgUsage }> {
+  return request('/bg-usage')
+}
+
+export interface ModelRow { model_name: string; model_id?: string }
+
+export function getModels(): Promise<ModelRow[]> {
+  return request('/models')
+}
+
+/** The names of the person's MCP servers. */
+export function getMcpServers(): Promise<{ servers: { name: string }[] }> {
+  return request('/mcp-servers')
+}
+
 export function getPinned(): Promise<{ pins: PinnedFileEntry[] }> {
   return request('/pinned')
 }
@@ -304,10 +322,9 @@ export interface MochiSettings {
   petName: string
   /**
    * Language for Mochi's own windows: `''` follows the browser locale, otherwise
-   * an i18n bundle id. The pet overlay already read this key before it had a
-   * writer — see settings.py LANGUAGES.
+   * a language tag such as `en` or `zh-CN`.
    */
-  language: '' | 'en' | 'zh'
+  language: string
   /**
    * Suppress the completion notification for background work (planning, watch
    * checks). Results still reach the chat; this only silences the interruption.
@@ -349,6 +366,10 @@ export interface MochiSettings {
   firstLaunchDone: boolean
   chatAlwaysOnTop: boolean
   activityLogMaxEntries: number
+  /** How much Mochi may work on its own. */
+  activityTier: 'economy' | 'balanced' | 'active' | 'unlimited'
+  /** The model of its background runs; empty for the agent's own. */
+  bgModel: string
 }
 
 /** One configured MCP server, as the original's settings panel writes it. */

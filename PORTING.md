@@ -18,11 +18,11 @@ This repository was ported from Kiro Crew's built-in Mochi at KiroCrew `main`
   `test/test_mochi_*.py`, and the page's tests (`website/src/test/MochiPageCoverage.test.tsx`
   and the page-module tests under `website/src/apps/mochi/`).
 
-The first of the five desktop windows, Avatars, was ported later from KiroCrew
-`main` `6dade6eab6` (see "The Avatars window" below). It is built, but nothing
-opens it yet. Not ported here: the other four (`pet`, `panel`, `settings` and
-`snip` under `website/src/apps/mochi/`) and the desktop shell code that draws all
-five (`website/electron/mochi/`). Kiro Crew keeps serving both; see "The desktop
+Two of the five desktop windows were ported later: Avatars from KiroCrew `main`
+`6dade6eab6` and Settings from `f601d253b6` (see "The Avatars window" and "The
+Settings window" below). They are built, but nothing opens them yet. Not ported
+here: the other three (`pet`, `panel` and `snip` under `website/src/apps/mochi/`)
+and the desktop shell code that draws all five (`website/electron/mochi/`). Kiro Crew keeps serving both; see "The desktop
 windows" below.
 
 Paths below refer to that commit. Every Kiro Crew service the built-in took by
@@ -58,7 +58,8 @@ generic, app-agnostic App Kit seam), not by a change here.
 - Every route's method, path, validation, status codes, error `code`s and
   response shape, the built-in's own enabled check and 503 `runtime_not_started`,
   and the owner-only rule for every write (`tests/test_routes_table.py` pins the
-  table, method for method and in order). The handler bodies are the built-in's.
+  table, method for method and in order, and the two routes added after it for the
+  Settings window). The handler bodies are the built-in's.
 - The two agents (`mochi`, `mochi-bg`) and the six skills, byte for byte, so the
   materialized agents are the ones a user already has, and the MCP reach policy
   the owner loop writes to `data/agent_mcp_policy.json` is read by the same
@@ -139,8 +140,9 @@ What a later release that moves the windows here needs:
    app once the built-in stands down; until then a hosted Mochi has no shortcuts.
 3. The five windows on the window seam, which takes five from App Kit level 119
    on. Avatars is ready: `{"id": "avatar", "entry": "dist/avatar.mjs", "kind":
-   "panel", "width": 800, "height": 600, "position": "center"}`. Settings is a
-   centred panel too. The pet is an overlay on every display
+   "panel", "width": 800, "height": 600, "position": "center"}`. So is Settings:
+   `{"id": "settings", "entry": "dist/settings.mjs", "kind": "panel", "width": 580,
+   "height": 620, "position": "center"}`. The pet is an overlay on every display
    (`displays: "all"`), the chat panel a transparent panel beside it, and the
    snip surface the screen capture capability (`screenCapture`); the gateway
    choice and the reveal-file and open-image calls are the `gatewayChoice` and
@@ -199,6 +201,65 @@ art). The built-in saves anyway and loses them.
 Not carried over, because no window calls them: `describeAppearance` and its three
 strings. `ConfirmDangerDialog` belongs to the chat panel, and `AnimationResolver`
 to the pet; they come with those windows.
+
+## The Settings window
+
+`ui/src/entries/settings.tsx` and `ui/src/settings/`, built to
+`ui/dist/settings.mjs`. The page is the built-in's (`settings.html`,
+`settings/main.tsx`, `SettingsPanel.tsx`, `MochiInstances.tsx`) with its texts,
+errors and the question about unsaved edits.
+
+| Built-in | Here |
+|---|---|
+| `settingsWindow.js`: 580 by 620, centred, always on top | the manifest's `width`, `height` and `position`, above |
+| The native close button asks the page first (`mochi-settings:close-request`) | the title bar's button does (`onCloseRequest` in `desktop/bridge.ts`) |
+| Settings' "Appearance Gallery" (`mochi-avatar:open`) and the author's link | `open("avatar")` and `openExternal` |
+| Shortcuts kept by `machineStore.js` and bound by `shortcuts.js` on Save | the desktop app's `shortcuts()` and `setShortcut()` (level 3), bound when the keys are pressed |
+| The Crew kept by `machineStore.js` and applied by `index.js` | `listGateways()` and `chooseGateway()` (`gatewayChoice`), on Save |
+| `GET /api/mcp` | `GET /mcp-servers`, this app's route over `ctx.mcp_inventory` |
+| `GET /api/models` | `GET /models`, this app's route over `ctx.model_list` (App Kit level 26) |
+
+The manifest's `desktop.shortcuts` must use these three ids, or the window shows
+no field for them: `screen-capture`, `toggle-window` and `hide-all`. Their
+defaults are `CommandOrControl+Shift+X/M/H` on macOS and `Alt+Shift+X/M/H`
+elsewhere (`platformAccelerators`).
+
+Left out, because no App Kit call reaches them with the permissions Mochi has:
+
+- **Trust**, the whole section, and the line in MCP Servers that repeats it. It
+  reads and sets the approval mode of Mochi's chat (`/api/chat/slots`,
+  `/api/chat/mode`).
+- **The chat model** in LLM Model (`/api/chat/slots/mochi/model`). The background
+  model, which is one of Mochi's own settings, is there.
+
+Both are controls of the chat itself, and the chat panel (the fourth window) is to be
+the App Kit's `ChatPanel`, whose composer has them. If it does not offer them for
+Mochi's chat, this needs a host call before the built-in's windows go.
+
+Differences a person can notice:
+
+- A shortcut changes when its keys are pressed, not on Save, and Discard does not
+  take it back. The desktop app accepts a chord only right after the person
+  pressed it. It also wants two modifiers and a letter, digit, arrow, function key
+  or Space; the built-in took one modifier. A chord it refuses reads "Invalid
+  combo". The message for a chord another app has names the shortcut as the window
+  does ("Hide All"), where the built-in showed its internal name (`hideAll`).
+- After a change of Crew the desktop app opens the window again, from the new Crew,
+  where the built-in's closed.
+- The window cannot be resized, as with Avatars.
+- The tools listed under a server are grouped by the choices stored for it. The
+  built-in showed every one as "Needs approval".
+- A language chosen here, or in the dashboard, changes the window without losing
+  an unsaved edit.
+
+A save writes only the settings that were changed here, so one changed elsewhere
+since the window opened stays. The built-in wrote every setting it had read.
+Settings that cannot be read show the window's error screen with a button to load
+again, a failed save keeps the window open with "Save failed", and a server list
+that cannot be read says so instead of reading as empty. The built-in showed
+nothing in the first two cases.
+
+The reset is not here: in the built-in it is in the chat panel's menu.
 
 ## Host seams
 

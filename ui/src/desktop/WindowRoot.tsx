@@ -10,7 +10,7 @@ import { setTransport } from '../host/appFetch'
 import { currentLocale, i18nT, setLanguageOverride } from '../host/i18n'
 import { injectCss } from '../host/injectCss'
 import { getMochiConfig } from '../mochiApi'
-import { desktopBridge, listenForChanges, onChange } from './bridge'
+import { desktopBridge, listenForChanges, onChange, requestClose } from './bridge'
 import windowCss from './window.css?inline'
 
 /**
@@ -40,7 +40,14 @@ function useWindowLanguage(): string {
   return currentLocale()
 }
 
-export function WindowRoot({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * Children given as a function are drawn again on a language change, not mounted
+ * again: what the person typed stays.
+ */
+export function WindowRoot({ title, children }: {
+  title: string | (() => string)
+  children: ReactNode | (() => ReactNode)
+}) {
   const [bridge] = useState(() => {
     injectCss('window', windowCss)
     return desktopBridge()
@@ -64,13 +71,13 @@ export function WindowRoot({ title, children }: { title: string; children: React
   return (
     <div className="mochi-window">
       <div className="mochi-window-bar">
-        <span>{title}</span>
-        <button type="button" aria-label={i18nT('apps.mochi.watchPanel.close')} onClick={() => bridge.close()}>
+        <span>{typeof title === 'function' ? title() : title}</span>
+        <button type="button" aria-label={i18nT('apps.mochi.watchPanel.close')} onClick={requestClose}>
           <X size={14} />
         </button>
       </div>
       <div className="mochi-window-body">
-        <Fragment key={language}>{children}</Fragment>
+        {typeof children === 'function' ? children() : <Fragment key={language}>{children}</Fragment>}
       </div>
     </div>
   )

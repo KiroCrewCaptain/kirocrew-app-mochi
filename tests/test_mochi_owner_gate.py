@@ -64,8 +64,9 @@ class _Inventory:
             return_value=SimpleNamespace(name="srv", tools=("t",), status="ok", refused="")
         )
 
-    async def servers(self) -> Any:
-        return SimpleNamespace(servers=(), refused="")
+        self.servers = mock.AsyncMock(
+            return_value=SimpleNamespace(servers=(SimpleNamespace(name="srv"),), refused="")
+        )
 
 
 class _SeamCtx:
@@ -279,6 +280,23 @@ async def test_mcp_probe_spawns_only_for_owner_or_own_app(
 
     assert probe.await_count == spawned
     assert resp.status == (200 if spawned else 403)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "claims,read",
+    [
+        pytest.param({"user": "mallory"}, 0, id="non-owner"),
+        pytest.param({"user": OWNER}, 1, id="owner"),
+        pytest.param({"user": "mochi", "app": "mochi"}, 1, id="own-app-token"),
+    ],
+)
+async def test_mcp_server_names_are_read_only_for_owner_or_own_app(claims, read, _enabled):
+    resp = await routes._handle_mcp_servers(_req("GET", f"{BASE}/mcp-servers", **claims))
+    assert _enabled.mcp_inventory.servers.await_count == read
+    assert _refused(resp) is not bool(read)
+    if read:
+        assert json.loads(resp.text) == {"servers": [{"name": "srv"}]}
 
 
 @pytest.mark.asyncio

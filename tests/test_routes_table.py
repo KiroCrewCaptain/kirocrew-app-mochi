@@ -47,10 +47,16 @@ BUILTIN_TABLE = [
     ("POST", "/mcp-tools/{name}"),
 ]
 
+#: This app's own routes, for windows the built-in served from the dashboard.
+OWN_TABLE = [
+    ("GET", "/mcp-servers"),
+    ("GET", "/models"),
+]
 
-def test_the_route_table_is_the_built_ins(_registry_ctx) -> None:
+
+def test_the_route_table_is_the_built_ins_then_the_apps_own(_registry_ctx) -> None:
     table = [(r.method, r.path) for r in routes.register_routes(_registry_ctx)]
-    assert table == BUILTIN_TABLE
+    assert table == BUILTIN_TABLE + OWN_TABLE
 
 
 def test_every_handler_takes_the_registry_arguments(_registry_ctx) -> None:

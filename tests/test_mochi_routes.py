@@ -1779,3 +1779,59 @@ class TestMcpToolsRoute:
         assert resp.status == 403
         assert json.loads(resp.text)["code"] == "mcp_inventory_refused"
         assert called == []
+
+
+class TestSettingsLists:
+    """The two lists the Settings window reads through this app."""
+
+    @staticmethod
+    async def _servers(monkeypatch, ctx, inventory):
+        monkeypatch.setattr(ctx, "mcp_inventory", inventory)
+        res = await routes._handle_mcp_servers(_owner_request("GET", "/api/apps/mochi/mcp-servers"))
+        return res.status, json.loads(res.text)
+
+    @pytest.mark.asyncio
+    async def test_mcp_servers_are_names_only(self, monkeypatch, _registry_ctx) -> None:
+        async def servers():
+            row = SimpleNamespace(name="srv", tools=("t",), command="secret")
+            return SimpleNamespace(servers=(row,), refused="")
+
+        inventory = SimpleNamespace(servers=servers)
+        assert await self._servers(monkeypatch, _registry_ctx, inventory) == (
+            200,
+            {"servers": [{"name": "srv"}]},
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_list_that_was_not_read_is_never_an_empty_one(
+        self, monkeypatch, _registry_ctx
+    ) -> None:
+        async def servers():
+            return SimpleNamespace(servers=(), refused="inventory_unreadable")
+
+        for inventory, status in ((None, 403), (SimpleNamespace(servers=servers), 503)):
+            got, body = await self._servers(monkeypatch, _registry_ctx, inventory)
+            assert got == status
+            assert body["code"] == "mcp_inventory_refused" and "servers" not in body
+
+    @pytest.mark.asyncio
+    async def test_models_are_the_hosts_answer(self, monkeypatch, _registry_ctx) -> None:
+        seen = []
+
+        async def model_list(request):
+            seen.append(request)
+            return web.json_response([{"model_name": "auto"}])
+
+        request = _owner_request("GET", "/api/apps/mochi/models")
+        monkeypatch.setattr(_registry_ctx, "model_list", model_list, raising=False)
+        res = await routes._handle_models(request)
+        assert seen == [request]
+        assert json.loads(res.text) == [{"model_name": "auto"}]
+
+        token = routes._request_ctx.set(SimpleNamespace())
+        try:
+            res = await routes._handle_models(request)
+        finally:
+            routes._request_ctx.reset(token)
+        assert res.status == 503
+        assert json.loads(res.text)["code"] == "models_unavailable"
