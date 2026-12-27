@@ -169,6 +169,20 @@ function useTurnReport(bridge, speaks, chat) {
 		if (speaks && waits) reportTurn("tool_call");
 	}, [speaks, waits]);
 }
+var CHAT_SHOWN = "mochi:chat-shown";
+/** The first time the pet is on this computer, its chat opens beside it, once. */
+function useFirstChat(bridge, active) {
+	useEffect(() => {
+		if (!active) return;
+		try {
+			if (window.localStorage.getItem(CHAT_SHOWN)) return;
+			window.localStorage.setItem(CHAT_SHOWN, "1");
+		} catch {
+			return;
+		}
+		bridge.open(PANEL);
+	}, [bridge, active]);
+}
 var PRESENCE_MS = 3e4;
 /**
 * Say every 30 seconds that the desktop app runs, and whether the pet can be seen:
@@ -188,4 +202,4 @@ function usePresence(speaks, shown) {
 		};
 	}, [speaks, shown]);
 }
-export { usePresence as a, reportDrag as c, reportWalkDone as d, reportWalked as f, useHidden as i, reportPeeking as l, PANEL as n, useTurnReport as o, setQuiet as p, useActive as r, reportDisplay as s, HIDE_SHORTCUT as t, reportScreenshot as u };
+export { useHidden as a, reportDisplay as c, reportScreenshot as d, reportWalkDone as f, useFirstChat as i, reportDrag as l, setQuiet as m, PANEL as n, usePresence as o, reportWalked as p, useActive as r, useTurnReport as s, HIDE_SHORTCUT as t, reportPeeking as u };

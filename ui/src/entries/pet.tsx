@@ -6,7 +6,7 @@ import { useChatState } from '../chatState'
 import type { DesktopWindowBridge } from '../desktop/types'
 import { OverlayRoot } from '../desktop/WindowRoot'
 import { PetWidget } from '../pet/PetWidget'
-import { useActive, useHidden, usePresence, useTurnReport } from '../pet/useOverlay'
+import { useActive, useFirstChat, useHidden, usePresence, useTurnReport } from '../pet/useOverlay'
 
 const RETRY_MS = 10_000
 
@@ -38,6 +38,7 @@ function PetHost({ bridge }: { bridge: DesktopWindowBridge }) {
   const { hidden, toggle, toggleChat } = useHidden(bridge)
   const chat = useChatState()
   usePresence(active, !hidden)
+  useFirstChat(bridge, active)
   useTurnReport(bridge, active, chat)
   return (
     <PetErrorBoundary>

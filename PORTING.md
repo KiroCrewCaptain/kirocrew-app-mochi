@@ -365,6 +365,8 @@ What the numbers in Settings' Memories count from now on:
 
 Differences a person can notice:
 
+- The chat opens by itself once, the first time the pet is on the computer. The
+  built-in opened it at every start of the desktop app.
 - A click on another display does not close the menu.
 - A pack with an SVG but no peek of its own shows its own art at the side of a
   display, where the built-in drew the cat's.

@@ -68,6 +68,7 @@ function usePack(over: Record<string, unknown> = {}, art: Record<string, string>
 beforeEach(() => {
   vi.useFakeTimers()
   window.localStorage.clear()
+  window.localStorage.setItem('mochi:chat-shown', '1')
   bridge = installPet()
   answers['GET /pet-state'] = { state: 'idle', mood: 'neutral', silentUntil: 0 }
   answers['GET /settings'] = { ...STORED, activeAppearance: 'default-mochi', colorMaps: {} }
@@ -77,6 +78,22 @@ afterEach(() => {
   removeHost()
   setLanguageOverride('')
   vi.useRealTimers()
+})
+
+describe('the first time', () => {
+  it('opens the chat once, from the copy that gets the pet', async () => {
+    window.localStorage.removeItem('mochi:chat-shown')
+    const first = render(<PetWindow />)
+    await tick(50)
+    expect(bridge.open).not.toHaveBeenCalled()
+    await bridge.activate({ active: true })
+    expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
+    await bridge.activate({ active: false })
+    await bridge.activate({ active: true })
+    first.unmount()
+    await mount()
+    expect(bridge.open).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('the copies over each display', () => {
