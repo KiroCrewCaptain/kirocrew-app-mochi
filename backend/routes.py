@@ -647,6 +647,12 @@ async def _handle_settings_update(request: web.Request) -> web.Response:
         updated = await asyncio.to_thread(save_settings, _rt().data_dir, body)
     except ValueError as exc:
         return web.json_response({"error": str(exc), "code": "invalid_settings_update"}, status=400)
+    except OSError:
+        logger.exception("[mochi] settings write failed")
+        return web.json_response(
+            {"error": "the settings could not be saved", "code": "settings_write_failed"},
+            status=500,
+        )
     appearance = any(key in body for key in _LIVE_KEYS)
     policy_applied = True
     if appearance:
@@ -1381,7 +1387,10 @@ async def _handle_reset(request: web.Request) -> web.Response:
 
         # Settings is REWRITTEN (not unlinked) to defaults, under its own
         # mutation lock so a concurrent save can't clobber the defaults we write.
+        # The copies a save kept of a damaged file go too: they hold the old settings.
         with settings_mutation(d):
+            for copy in d.glob(f"{settings_path(d).name}.bak.*"):
+                _rm(copy.name)
             atomic_write(settings_path(d), json.dumps(defaults, indent=2), mode=0o600)
         return gone
 

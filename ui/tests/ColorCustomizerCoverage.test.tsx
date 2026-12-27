@@ -319,7 +319,7 @@ describe('ColorCustomizerPanel: deleting a custom preset', () => {
     fireEvent.click(within(tile('Sunset Kitty')).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(presetsSaveCustom).toHaveBeenCalledWith([]))
 
-    expect(screen.queryByRole('button', { name: 'Sunset Kitty' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sunset Kitty' })).toBeNull())
     expect(gallerySetColorMap).not.toHaveBeenCalled()
   })
 
@@ -333,7 +333,7 @@ describe('ColorCustomizerPanel: deleting a custom preset', () => {
     await user.keyboard(key)
     await waitFor(() => expect(presetsSaveCustom).toHaveBeenCalledWith([]))
 
-    expect(screen.queryByRole('button', { name: 'Sunset Kitty' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sunset Kitty' })).toBeNull())
     expect(gallerySetColorMap).not.toHaveBeenCalled()
     expect(del.parentElement?.closest('button, [role="button"]')).toBeNull()
   })
@@ -353,7 +353,7 @@ describe('ColorCustomizerPanel: deleting a custom preset', () => {
 
     const remaining = presetsSaveCustom.mock.calls[0][0]
     expect(remaining.map(p => p.id)).toEqual(['custom-1'])
-    expect(screen.queryByRole('button', { name: 'Ocean Kitty' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ocean Kitty' })).toBeNull())
     expect(card('Sunset Kitty').getAttribute('aria-pressed')).toBe('true')
   })
 

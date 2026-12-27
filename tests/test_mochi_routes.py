@@ -491,6 +491,18 @@ class TestPinnedRoutes:
             resp = await routes._handle_settings_update(bad)
             assert resp.status == 400
 
+    @pytest.mark.asyncio
+    async def test_settings_that_cannot_be_read_are_not_saved_over(self, tmp_path):
+        async with _live_runtime(tmp_path):
+            # A folder in the file's place: every platform refuses to read it.
+            (tmp_path / "mochi-settings.json").mkdir()
+            resp = await routes._handle_settings_update(
+                _json_request("POST", "/api/apps/mochi/settings", {"petName": "Kit"})
+            )
+            assert resp.status == 500
+            assert json.loads(resp.body)["code"] == "settings_write_failed"
+            assert (tmp_path / "mochi-settings.json").is_dir()
+
 
 class TestAppearanceBroadcasts:
     """Appearance changes must reach ALREADY-OPEN windows.
@@ -807,6 +819,45 @@ class TestReset:
                 assert load_settings(tmp_path)["petName"] == "Kit"
             finally:
                 routes._request_ctx.reset(token)
+
+    @pytest.mark.asyncio
+    async def test_removes_the_kept_copies_of_damaged_settings_under_the_lock(
+        self, tmp_path, monkeypatch
+    ) -> None:
+        """A copy holds the old settings, and a reset promises none of them stay."""
+        copies = [tmp_path / f"mochi-settings.json.bak.{n}" for n in (1, 2)]
+        real = routes.settings_mutation
+        at_lock = []
+
+        @contextlib.contextmanager
+        def lock(data_dir):
+            with real(data_dir):
+                at_lock.append([c.exists() for c in copies])
+                yield
+                at_lock.append([c.exists() for c in copies])
+
+        async with _live_runtime(tmp_path):
+            for copy in copies:
+                copy.write_text('{"petName": "Spooky"')
+            monkeypatch.setattr(routes, "settings_mutation", lock)
+            res = await routes._handle_reset(_json_request("POST", "/reset", {}))
+        assert at_lock == [[True, True], [False, False]]
+        assert {c.name for c in copies} <= set(json.loads(res.text)["removed"])
+
+    @pytest.mark.asyncio
+    async def test_warns_about_a_kept_copy_it_cannot_remove(self, tmp_path, caplog) -> None:
+        # A folder in a copy's place is one no system lets `unlink` remove.
+        stuck = tmp_path / "mochi-settings.json.bak.1"
+        async with _live_runtime(tmp_path):
+            stuck.mkdir()
+            (tmp_path / "mochi-settings.json.bak.2").write_text("{")
+            with caplog.at_level("WARNING", logger=routes.logger.name):
+                res = await routes._handle_reset(_json_request("POST", "/reset", {}))
+        assert res.status == 200
+        assert f"reset could not remove {stuck.name}" in caplog.text
+        removed = json.loads(res.text)["removed"]
+        assert "mochi-settings.json.bak.2" in removed and stuck.name not in removed
+        assert json.loads((tmp_path / "mochi-settings.json").read_text())["petName"] == ""
 
     @pytest.mark.asyncio
     async def test_reset_stats_serializes_with_tick_and_clears_pending_flush(self, tmp_path) -> None:
