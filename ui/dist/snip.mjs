@@ -1,5 +1,5 @@
 import { t as OverlayRoot } from "./chunks/WindowRoot-BDURuYOv.mjs";
-import { n as PANEL, u as reportScreenshot } from "./chunks/useOverlay-D8TFebrZ.mjs";
+import { d as reportScreenshot, n as PANEL } from "./chunks/useOverlay-DEd31d_v.mjs";
 import { t as offerPicture } from "./chunks/handOver-Bk3iR0Ab.mjs";
 import { l as i18nT } from "./chunks/builtinPacks-BQiUOSnO.mjs";
 import { t as useDialogFocusTrap } from "./chunks/useDialogFocusTrap-8_C9Jc-M.mjs";

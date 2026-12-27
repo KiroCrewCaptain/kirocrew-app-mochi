@@ -2,7 +2,7 @@ import { a as CHAT, i as useChatState, n as MenuLine, r as MenuRow, t as Menu } 
 import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-BDURuYOv.mjs";
 import { n as LottieRenderer, r as AnimationResolver, t as SpriteRenderer } from "./chunks/SpriteRenderer-DUc6O-ME.mjs";
 import { C as getQuietUntil, b as getPetState, l as i18nT, n as DEFAULT_PET_NAME, o as resolveActivePackId, r as builtinPackDetail, s as resolvePetName, t as BUILTIN_MOCHI_ID } from "./chunks/builtinPacks-BQiUOSnO.mjs";
-import { a as usePresence, c as reportDrag, d as reportWalkDone, f as reportWalked, i as useHidden, l as reportPeeking, n as PANEL, o as useTurnReport, p as setQuiet, r as useActive, s as reportDisplay, t as HIDE_SHORTCUT } from "./chunks/useOverlay-D8TFebrZ.mjs";
+import { a as useHidden, c as reportDisplay, f as reportWalkDone, i as useFirstChat, l as reportDrag, m as setQuiet, n as PANEL, o as usePresence, p as reportWalked, r as useActive, s as useTurnReport, t as HIDE_SHORTCUT, u as reportPeeking } from "./chunks/useOverlay-DEd31d_v.mjs";
 import { t as fmtDateFields } from "./chunks/format-BYxk-9J5.mjs";
 import { n as formatShortcut } from "./chunks/shortcut-lD9bXeqF.mjs";
 import { useAppEvents } from "@kirocrew/app-sdk";
@@ -999,6 +999,7 @@ function PetHost({ bridge }) {
 	const { hidden, toggle, toggleChat } = useHidden(bridge);
 	const chat = useChatState();
 	usePresence(active, !hidden);
+	useFirstChat(bridge, active);
 	useTurnReport(bridge, active, chat);
 	return /* @__PURE__ */ jsx(PetErrorBoundary, { children: /* @__PURE__ */ jsx(PetWidget, {
 		bridge,

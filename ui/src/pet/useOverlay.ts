@@ -111,6 +111,22 @@ export function useTurnReport(bridge: DesktopWindowBridge, speaks: boolean, chat
   useEffect(() => { if (speaks && waits) reportTurn('tool_call') }, [speaks, waits])
 }
 
+const CHAT_SHOWN = 'mochi:chat-shown'
+
+/** The first time the pet is on this computer, its chat opens beside it, once. */
+export function useFirstChat(bridge: DesktopWindowBridge, active: boolean): void {
+  useEffect(() => {
+    if (!active) return
+    try {
+      if (window.localStorage.getItem(CHAT_SHOWN)) return
+      window.localStorage.setItem(CHAT_SHOWN, '1')
+    } catch {
+      return // Not kept, it would open at every start.
+    }
+    bridge.open(PANEL)
+  }, [bridge, active])
+}
+
 const PRESENCE_MS = 30_000
 
 /**
