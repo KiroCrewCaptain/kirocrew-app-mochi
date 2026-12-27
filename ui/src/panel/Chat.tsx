@@ -1,7 +1,8 @@
 /** The dashboard's own chat, on Mochi's. */
-import { useCallback, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ChatPanel, type ChatPanelStatus } from '@kirocrew/app-sdk'
 import { desktopBridge } from '../desktop/bridge'
+import { takePictures } from '../snip/handOver'
 import { CHAT, useChatActions } from './chat'
 
 /** A web link goes to the browser: this window opens no other. */
@@ -19,8 +20,24 @@ export function Chat() {
   // Opened, and never on screen since: opening it again would end the same way.
   const tried = useRef(false)
 
+  /** Filled by the chat; it takes files from the time it is shown. */
+  const attach = useRef<((files: readonly File[]) => void) | null>(null)
+  const shown = useRef(false)
+  const pictures = useRef<File[]>([])
+  const attachPictures = useCallback(() => {
+    if (shown.current && attach.current && pictures.current.length > 0) attach.current(pictures.current.splice(0))
+  }, [])
+  useEffect(() => takePictures((file) => {
+    pictures.current.push(file)
+    attachPictures()
+  }), [attachPictures])
+
   const onStatus = useCallback((status: ChatPanelStatus) => {
-    if (status.state === 'shown') tried.current = false
+    shown.current = status.state === 'shown'
+    if (shown.current) {
+      tried.current = false
+      attachPictures()
+    }
     if (status.state !== 'gone') return
     if (tried.current) {
       setState((s) => ({ ...s, error: new Error('the chat is gone') }))
@@ -32,14 +49,14 @@ export function Chat() {
       () => setState((s) => ({ opened: s.opened + 1, opening: false, error: null })),
       (error: unknown) => setState((s) => ({ ...s, error })),
     )
-  }, [open])
+  }, [open, attachPictures])
 
   // The window's error screen, which offers to load again.
   if (state.error) throw state.error
   if (state.opening) return null
   return (
     <div role="presentation" onClick={followLink} style={{ height: '100%', isolation: 'isolate' }}>
-      <ChatPanel key={state.opened} slotKey={CHAT} conversationOnly onStatus={onStatus} />
+      <ChatPanel key={state.opened} slotKey={CHAT} conversationOnly onStatus={onStatus} attachRef={attach} />
     </div>
   )
 }

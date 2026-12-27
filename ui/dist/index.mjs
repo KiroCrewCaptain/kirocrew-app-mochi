@@ -1,6 +1,7 @@
-import { A as markPinnedSeen, C as getPetState, D as getSettings, I as setTransport, M as unpinFile, O as getStats, P as updateWatchlist, T as getPlan, _ as getActivity, c as fmtDateFields, f as i18nT, g as enableMochi, j as probeEnabled, k as getWatchlist, m as TERMINAL_STATUSES, u as fmtPercent, w as getPinned, x as getMochiVersion } from "./chunks/builtinPacks-Cm4F5O0g.mjs";
-import { a as watchKindLabel, i as stateLabel, n as moodLabel, s as watchStatusLabel, t as activityTypeLabel } from "./chunks/i18nKeys-DLMk3MgH.mjs";
-import { a as formatDate, c as shouldShowStat, i as formatCompanionTime, o as formatThinkingTime, r as PRODUCT_NAME, s as getTopMoods } from "./chunks/config-BCD78kN2.mjs";
+import { D as markPinnedSeen, E as getWatchlist, N as setTransport, O as probeEnabled, S as getPlan, T as getStats, b as getPetState, d as TERMINAL_STATUSES, j as updateWatchlist, k as unpinFile, l as i18nT, m as getActivity, p as enableMochi, v as getMochiVersion, w as getSettings, x as getPinned } from "./chunks/builtinPacks-BQiUOSnO.mjs";
+import { r as fmtPercent, t as fmtDateFields } from "./chunks/format-BYxk-9J5.mjs";
+import { a as watchKindLabel, i as stateLabel, n as moodLabel, s as watchStatusLabel, t as activityTypeLabel } from "./chunks/i18nKeys-BQxzIWk7.mjs";
+import { a as formatDate, c as shouldShowStat, i as formatCompanionTime, o as formatThinkingTime, r as PRODUCT_NAME, s as getTopMoods } from "./chunks/config-DaaxiCmz.mjs";
 import { fmtDate, fmtNumber, useAppApi, useLanguageGeneration } from "@kirocrew/app-sdk";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

@@ -471,6 +471,14 @@
     },
     "confirmDialog": {
       "cancel": "İptal"
+    },
+    "snipOverlay": {
+      "cancel": "İptal",
+      "cancel_screen_snip": "Ekran kırpmayı iptal et",
+      "crop_screen_capture": "Ekran görüntüsünü kırp",
+      "drag_to_capture_an_area_release_to_attach_esc_to": "Alan yakalamak için sürükleyin · eklemek için bırakın · iptal için Esc",
+      "drag_to_select_the_screen_region_to_capture": "Yakalanacak ekran bölgesini seçmek için sürükleyin",
+      "screen_capture_drag_the_area_you_want_it_attache": "Ekran yakalama — istediğiniz alanı sürükleyin; bıraktığınızda otomatik olarak eklenir"
     }
   },
   "nav": {

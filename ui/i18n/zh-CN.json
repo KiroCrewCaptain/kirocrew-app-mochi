@@ -464,6 +464,14 @@
     },
     "confirmDialog": {
       "cancel": "取消"
+    },
+    "snipOverlay": {
+      "cancel": "取消",
+      "cancel_screen_snip": "取消屏幕截取",
+      "crop_screen_capture": "裁剪屏幕截图",
+      "drag_to_capture_an_area_release_to_attach_esc_to": "拖动以截取区域 · 松开即附加 · Esc 取消",
+      "drag_to_select_the_screen_region_to_capture": "拖动以选择要截取的屏幕区域",
+      "screen_capture_drag_the_area_you_want_it_attache": "屏幕截图 — 拖出你想要的区域；松开后自动附加"
     }
   },
   "nav": {

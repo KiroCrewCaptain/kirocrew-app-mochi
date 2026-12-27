@@ -464,6 +464,14 @@
     },
     "confirmDialog": {
       "cancel": "취소"
+    },
+    "snipOverlay": {
+      "cancel": "취소",
+      "cancel_screen_snip": "화면 캡처 취소",
+      "crop_screen_capture": "화면 캡처 자르기",
+      "drag_to_capture_an_area_release_to_attach_esc_to": "끌어서 영역 캡처 · 놓으면 첨부 · Esc로 취소",
+      "drag_to_select_the_screen_region_to_capture": "끌어서 캡처할 화면 영역을 선택하세요",
+      "screen_capture_drag_the_area_you_want_it_attache": "화면 캡처 — 원하는 영역을 끌면 놓는 순간 자동으로 첨부됩니다"
     }
   },
   "nav": {

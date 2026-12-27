@@ -464,6 +464,14 @@
     },
     "confirmDialog": {
       "cancel": "キャンセル"
+    },
+    "snipOverlay": {
+      "cancel": "キャンセル",
+      "cancel_screen_snip": "スクリーンスニップをキャンセル",
+      "crop_screen_capture": "スクリーンキャプチャをトリミング",
+      "drag_to_capture_an_area_release_to_attach_esc_to": "ドラッグで領域をキャプチャ · 放して添付 · Esc でキャンセル",
+      "drag_to_select_the_screen_region_to_capture": "ドラッグしてキャプチャする画面領域を選択してください",
+      "screen_capture_drag_the_area_you_want_it_attache": "スクリーンキャプチャ — ドラッグして希望の領域を選択してください; 放すと自動的に添付されます"
     }
   },
   "nav": {

@@ -41,8 +41,11 @@ function useWindowLanguage(): string {
   return currentLocale()
 }
 
-/** What every window does on its first draw; the bridge is `null` outside the desktop app. */
-function useDesktopWindow(): { bridge: DesktopWindowBridge | null; language: string } {
+/**
+ * What every window does on its first draw; the bridge is `null` outside the desktop
+ * app. Without *ready* the page says itself when the window can be shown.
+ */
+function useDesktopWindow(ready = true): { bridge: DesktopWindowBridge | null; language: string } {
   const [bridge] = useState(() => {
     injectCss('window', windowCss)
     return desktopBridge()
@@ -58,18 +61,18 @@ function useDesktopWindow(): { bridge: DesktopWindowBridge | null; language: str
     if (!bridge) return
     const off = listenForChanges(bridge)
     // The desktop app shows the window once the first frame is painted.
-    const frame = requestAnimationFrame(() => bridge.ready())
+    const frame = ready ? requestAnimationFrame(() => bridge.ready()) : 0
     return () => {
       cancelAnimationFrame(frame)
       off()
     }
-  }, [bridge])
+  }, [bridge, ready])
   return { bridge, language }
 }
 
 /** The root of the transparent window over a whole display. It has no frame of its own. */
-export function OverlayRoot({ children }: { children: (bridge: DesktopWindowBridge) => ReactNode }) {
-  const { bridge } = useDesktopWindow()
+export function OverlayRoot({ ready, children }: { ready?: boolean; children: (bridge: DesktopWindowBridge) => ReactNode }) {
+  const { bridge } = useDesktopWindow(ready)
   return bridge && <div className="mochi-overlay">{children(bridge)}</div>
 }
 

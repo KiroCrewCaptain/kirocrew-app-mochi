@@ -6,7 +6,8 @@ import { setLanguageOverride } from '../src/host/i18n'
 import { splitPath } from '../src/panel/PinnedRail'
 import type { WatchItem } from '../src/shared/watchlistTypes'
 import { answers, installHost, posts, refusal, removeHost, STORED } from './settingsHarness'
-import { resetStubSdk, stubAppEvent, stubChatActivity, stubChatStatus, stubCreateChat, stubRequestDelete } from './stubs/app-sdk'
+import { FakeChannel } from './fakeChannel'
+import { resetStubSdk, stubAppEvent, stubAttached, stubChatActivity, stubChatStatus, stubCreateChat, stubRequestDelete } from './stubs/app-sdk'
 
 const NOW = Date.now()
 const MIN = 60_000
@@ -47,6 +48,7 @@ async function pick(name: RegExp | string) {
 beforeEach(() => {
   window.localStorage.clear()
   resetStubSdk()
+  FakeChannel.install()
   bridge = installPanel()
   Object.assign(answers, {
     'GET /pet-state': { state: 'idle', mood: 'neutral' }, 'GET /pinned': { pins: [] }, 'GET /watchlist': { items: [] },
@@ -174,6 +176,30 @@ describe('what Mochi says on its own', () => {
     await mount()
     fireEvent.click(screen.getByText('more'))
     expect(bridge.openExternal).toHaveBeenCalledExactlyOnceWith('https://example.com/more')
+  })
+})
+
+describe('a picture from the snip window', () => {
+  const picture = new Blob(['png'], { type: 'image/png' })
+  const names = () => stubAttached.mock.calls.map(([files]) => files.map((f) => `${f.name} ${f.type}`))
+
+  it('is asked for on opening, and goes into the composer once the chat is shown', async () => {
+    const snip = new FakeChannel('mochi:snip')
+    const heard: unknown[] = []
+    snip.onmessage = ({ data }) => { heard.push(data) }
+    await mount()
+    expect(heard).toEqual([{ ask: true }])
+    snip.postMessage({ picture, id: 7 })
+    snip.postMessage({ picture, id: 7 })
+    await settle()
+    expect(heard.slice(1)).toEqual([{ took: 7 }, { took: 7 }])
+    expect(stubAttached).not.toHaveBeenCalled()
+    await chatSays({ state: 'shown', mids: [] })
+    await chatSays({ state: 'shown', mids: ['a'] })
+    expect(names()).toEqual([['snip-7.png image/png']])
+    snip.postMessage({ picture, id: 8 })
+    await settle()
+    expect(names()).toEqual([['snip-7.png image/png'], ['snip-8.png image/png']])
   })
 })
 

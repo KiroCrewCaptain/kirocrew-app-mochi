@@ -1,10 +1,12 @@
-import { A as markPinnedSeen, C as getPetState, F as appFetch, M as unpinFile, P as updateWatchlist, b as getMochiMessages, c as fmtDateFields, f as i18nT, h as clearFinishedWatches, k as getWatchlist, n as DEFAULT_PET_NAME, s as resolvePetName, w as getPinned } from "./chunks/builtinPacks-Cm4F5O0g.mjs";
-import { a as CHAT, i as useChatState, n as MenuLine, o as useChatActions, r as MenuRow, t as Menu } from "./chunks/Menu-CXyko0JM.mjs";
-import { a as getMochiConfig, d as desktopBridge, f as onChange, n as WindowRoot, u as announceChange } from "./chunks/WindowRoot-Z0hfpiAe.mjs";
-import { a as watchKindLabel, i as stateLabel, n as moodLabel, o as watchPriorityLabel, s as watchStatusLabel } from "./chunks/i18nKeys-DLMk3MgH.mjs";
-import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-DWAsStSK.mjs";
-import { t as useDialogFocusTrap } from "./chunks/useDialogFocusTrap-BV1_xjkp.mjs";
-import { n as ESCAPE_PRIORITY, r as useEscapeLayer } from "./chunks/useMenuKeyboard-SqM8O9z5.mjs";
+import { D as markPinnedSeen, E as getWatchlist, M as appFetch, _ as getMochiMessages, b as getPetState, f as clearFinishedWatches, j as updateWatchlist, k as unpinFile, l as i18nT, n as DEFAULT_PET_NAME, s as resolvePetName, x as getPinned } from "./chunks/builtinPacks-BQiUOSnO.mjs";
+import { a as CHAT, i as useChatState, n as MenuLine, o as useChatActions, r as MenuRow, t as Menu } from "./chunks/Menu-xbOxamEl.mjs";
+import { a as getMochiConfig, d as desktopBridge, f as onChange, n as WindowRoot, u as announceChange } from "./chunks/WindowRoot-BDURuYOv.mjs";
+import { a as watchKindLabel, i as stateLabel, n as moodLabel, o as watchPriorityLabel, s as watchStatusLabel } from "./chunks/i18nKeys-BQxzIWk7.mjs";
+import { n as takePictures } from "./chunks/handOver-NkD9DyTE.mjs";
+import { t as fmtDateFields } from "./chunks/format-BYxk-9J5.mjs";
+import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-DNmhcTkG.mjs";
+import { t as useDialogFocusTrap } from "./chunks/useDialogFocusTrap-8_C9Jc-M.mjs";
+import { n as useEscapeLayer, t as ESCAPE_PRIORITY } from "./chunks/useEscapeLayer-BYJa4_Ne.mjs";
 import { ChatPanel, useAppEvents } from "@kirocrew/app-sdk";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, Ellipsis, Eye, File, LayoutDashboard, Palette, Pin, PinOff, RotateCcw, Settings, Trash2, X } from "lucide-react";
@@ -28,8 +30,23 @@ function Chat() {
 		error: null
 	});
 	const tried = useRef(false);
+	/** Filled by the chat; it takes files from the time it is shown. */
+	const attach = useRef(null);
+	const shown = useRef(false);
+	const pictures = useRef([]);
+	const attachPictures = useCallback(() => {
+		if (shown.current && attach.current && pictures.current.length > 0) attach.current(pictures.current.splice(0));
+	}, []);
+	useEffect(() => takePictures((file) => {
+		pictures.current.push(file);
+		attachPictures();
+	}), [attachPictures]);
 	const onStatus = useCallback((status) => {
-		if (status.state === "shown") tried.current = false;
+		shown.current = status.state === "shown";
+		if (shown.current) {
+			tried.current = false;
+			attachPictures();
+		}
 		if (status.state !== "gone") return;
 		if (tried.current) {
 			setState((s) => ({
@@ -51,7 +68,7 @@ function Chat() {
 			...s,
 			error
 		})));
-	}, [open]);
+	}, [open, attachPictures]);
 	if (state.error) throw state.error;
 	if (state.opening) return null;
 	return /* @__PURE__ */ jsx("div", {
@@ -64,7 +81,8 @@ function Chat() {
 		children: /* @__PURE__ */ jsx(ChatPanel, {
 			slotKey: CHAT,
 			conversationOnly: true,
-			onStatus
+			onStatus,
+			attachRef: attach
 		}, state.opened)
 	});
 }

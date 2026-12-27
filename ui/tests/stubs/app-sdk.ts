@@ -44,6 +44,9 @@ export function useChatActivity(slotKey: string): ChatActivity {
   return slotKey === 'mochi' ? now : 'idle'
 }
 
+/** The files put into the composer of the mounted `ChatPanel`. */
+export const stubAttached = vi.fn<(files: readonly File[]) => void>()
+
 let chatStatus: ((status: ChatPanelStatus) => void) | undefined
 
 /** What the mounted `ChatPanel` reports next. */
@@ -51,11 +54,17 @@ export function stubChatStatus(status: ChatPanelStatus): void {
   chatStatus?.(status)
 }
 
-export function ChatPanel({ slotKey, conversationOnly, onStatus }: {
+export function ChatPanel({ slotKey, conversationOnly, onStatus, attachRef }: {
   slotKey: string
   conversationOnly?: boolean
   onStatus?: (status: ChatPanelStatus) => void
+  attachRef?: { current: ((files: readonly File[]) => void) | null }
 }) {
+  useEffect(() => {
+    if (!attachRef) return
+    attachRef.current = stubAttached
+    return () => { attachRef.current = null }
+  }, [attachRef])
   useEffect(() => {
     chatStatus = onStatus
     return () => { chatStatus = undefined }
@@ -68,6 +77,7 @@ export function ChatPanel({ slotKey, conversationOnly, onStatus }: {
 export function resetStubSdk(): void {
   locale = 'en'
   activity = 'idle'
+  stubAttached.mockReset()
   stubOpenChat.mockReset()
   stubCreateChat.mockReset().mockResolvedValue('mochi')
   stubRequestDelete.mockReset().mockResolvedValue('deleted')

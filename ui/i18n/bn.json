@@ -471,6 +471,14 @@
     },
     "confirmDialog": {
       "cancel": "বাতিল"
+    },
+    "snipOverlay": {
+      "cancel": "বাতিল",
+      "cancel_screen_snip": "স্ক্রিন স্নিপ বাতিল করুন",
+      "crop_screen_capture": "স্ক্রিন ক্যাপচার ক্রপ করুন",
+      "drag_to_capture_an_area_release_to_attach_esc_to": "কোনো অংশ ক্যাপচার করতে ড্র্যাগ করুন · সংযুক্ত করতে ছেড়ে দিন · বাতিল করতে Esc",
+      "drag_to_select_the_screen_region_to_capture": "ক্যাপচার করার জন্য স্ক্রিনের অংশটি ড্র্যাগ করে নির্বাচন করুন",
+      "screen_capture_drag_the_area_you_want_it_attache": "স্ক্রিন ক্যাপচার — আপনি যে অংশটি চান সেটি ড্র্যাগ করুন; ছেড়ে দিলেই তা স্বয়ংক্রিয়ভাবে সংযুক্ত হবে"
     }
   },
   "nav": {
