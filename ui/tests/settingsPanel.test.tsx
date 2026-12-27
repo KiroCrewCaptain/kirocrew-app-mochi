@@ -214,24 +214,29 @@ describe('background activity', () => {
 })
 
 describe('the background model', () => {
-  it('has no picker without a list of models', async () => {
-    await mount()
-    openSection('LLM Model')
-    await act(async () => {})
-    expect(screen.queryByRole('combobox')).toBeNull()
-  })
+  const options = () => [...(screen.getByRole('combobox', { name: 'Background' }) as HTMLSelectElement).options].map((o) => o.text)
 
-  it('has none when the list cannot be read, and keeps the model that is set', async () => {
-    answers['GET /settings'] = { ...STORED, bgModel: 'gpt-y' }
-    answers['GET /models'] = refusal(503, { code: 'cold' })
+  it.each([
+    ['is empty', []], ['cannot be read', refusal(503, { code: 'cold' })], ['lacks it', [{ model_name: 'one' }]],
+  ])('shows the model that is set when the list %s, and keeps it', async (_case, list) => {
+    answers['GET /settings'] = { ...STORED, bgModel: 'gone-id' }
+    answers['GET /models'] = list
     await mount()
     openSection('LLM Model')
     await act(async () => {})
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.getByRole('combobox', { name: 'Background' })).toHaveValue('gone-id')
+    expect(options()).toEqual(['Auto (agent default)', ...(Array.isArray(list) ? list.map((m) => m.model_name) : []), 'gone-id'])
     openSection('General')
     rename('Tofu')
     fireEvent.click(saveButton())
     await waitFor(() => expect(saves).toEqual([{ petName: 'Tofu' }]))
+  })
+
+  it('shows only the default when nothing is set and there is no list', async () => {
+    await mount()
+    openSection('LLM Model')
+    await act(async () => {})
+    expect(options()).toEqual(['Auto (agent default)'])
   })
 
   it('saves the id of the model that was picked', async () => {
@@ -302,6 +307,48 @@ describe('Save', () => {
     fireEvent.click(saveButton())
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('an edit made while a save is on its way', () => {
+  function holdSave() {
+    let land: (v: unknown) => void = () => {}
+    answers['POST /settings'] = new Promise((r) => { land = r })
+    return () => act(async () => land({}))
+  }
+
+  it('stays, unsaved, in the open window', async () => {
+    const land = holdSave()
+    await mount()
+    rename('Tofu')
+    openSection('Instances')
+    fireEvent.click(await screen.findByRole('button', { name: /Remote crew/ }))
+    openSection('General')
+    fireEvent.click(saveButton())
+    rename('Tofu 2')
+    await land()
+    expect(saves).toEqual([{ petName: 'Tofu' }])
+    expect(onClose).not.toHaveBeenCalled()
+    // A move to the Crew would close the window, so it waits for the next save.
+    expect(bridge.chooseGateway).not.toHaveBeenCalled()
+    expect(screen.getByDisplayValue('Tofu 2')).toBeInTheDocument()
+
+    answers['POST /settings'] = {}
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(saves[1]).toEqual({ petName: 'Tofu 2' })
+    expect(bridge.chooseGateway).toHaveBeenCalledExactlyOnceWith('remote-1')
+  })
+
+  it('is none when it was taken back', async () => {
+    const land = holdSave()
+    await mount()
+    rename('Tofu')
+    fireEvent.click(saveButton())
+    rename('Tofu 2')
+    rename('Tofu')
+    await land()
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
 

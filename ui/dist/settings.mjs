@@ -1567,6 +1567,15 @@ var SettingsPanel = ({ onClose }) => {
 	const [asking, setAsking] = useState(false);
 	const patch = original && config ? changedSettings(original, config) : {};
 	const isDirty = Object.keys(patch).length > 0 || crew !== savedCrew;
+	/** The form as it is now, for a save that began on an earlier one. */
+	const latest = useRef({
+		config,
+		crew
+	});
+	latest.current = {
+		config,
+		crew
+	};
 	const handleClose = useCallback(() => {
 		if (isDirty) setAsking(true);
 		else onClose();
@@ -1629,6 +1638,10 @@ var SettingsPanel = ({ onClose }) => {
 	const handleSave = async () => {
 		setSaveError(null);
 		setCrewWaiting(false);
+		const editedSince = () => {
+			const now = latest.current;
+			return now.crew !== crew || now.config !== null && Object.keys(changedSettings(config, now.config)).length > 0;
+		};
 		if (Object.keys(patch).length > 0) {
 			try {
 				await saveSettings(patch);
@@ -1637,6 +1650,7 @@ var SettingsPanel = ({ onClose }) => {
 				return;
 			}
 			setOriginal(config);
+			if (editedSince()) return;
 		}
 		if (crew !== savedCrew) {
 			const result = await chooseCrew(crew);
@@ -1651,7 +1665,7 @@ var SettingsPanel = ({ onClose }) => {
 				return;
 			}
 		}
-		onClose();
+		if (!editedSince()) onClose();
 	};
 	const handleDiscard = () => {
 		setConfig(original);
@@ -2129,7 +2143,14 @@ var ModelSection = ({ config, edit }) => {
 			alive = false;
 		};
 	}, []);
-	if (models.length === 0) return null;
+	const listed = models.map((m) => ({
+		value: m.model_id || m.model_name,
+		label: m.model_name
+	}));
+	if (config.bgModel && !listed.some((m) => m.value === config.bgModel)) listed.push({
+		value: config.bgModel,
+		label: config.bgModel
+	});
 	return /* @__PURE__ */ jsx(Section, {
 		title: i18nT("apps.mochi.settingsPanel.model"),
 		children: /* @__PURE__ */ jsx(SelectField, {
@@ -2139,10 +2160,7 @@ var ModelSection = ({ config, edit }) => {
 			options: [{
 				value: "",
 				label: i18nT("apps.mochi.settingsPanel.bg_model_default")
-			}, ...models.map((m) => ({
-				value: m.model_id || m.model_name,
-				label: m.model_name
-			}))],
+			}, ...listed],
 			onChange: (bgModel) => edit({ bgModel })
 		})
 	});
