@@ -18,7 +18,7 @@ const item = (over: Partial<WatchItem> = {}): WatchItem => ({
   checkIntervalMins: 10, notifyOnChange: true, autoComplete: true, source: 'chat', history: [], ...over,
 })
 
-const PIN = { path: '/home/ada/notes/plan.md', label: 'plan.md', pinnedAt: 1 }
+const PIN = { path: '/srv/notes/plan.md', label: 'plan.md', pinnedAt: 1 }
 
 let bridge: ReturnType<typeof installPanel>
 function installPanel() {
