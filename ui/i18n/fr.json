@@ -13,8 +13,15 @@
           "system": "Système"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}} a besoin de votre réponse pour continuer",
+        "bubble_needs_approval_bare": "{{pet}} a besoin de votre approbation pour continuer"
+      },
       "chatPanel": {
-        "dismiss": "Ignorer"
+        "dismiss": "Ignorer",
+        "pinned_files": "Fichiers épinglés",
+        "pins": "Épinglés",
+        "watchlist": "Liste de surveillance"
       },
       "color": {
         "belly": "Ventre",
@@ -37,6 +44,9 @@
         "save_preset": "Enregistrer comme préréglage",
         "shadows": "Ombres",
         "tummy_paws": "Bidon / Coussinets"
+      },
+      "deleteHistory": {
+        "failed": "Impossible de supprimer l'historique du chat. Réessaie."
       },
       "editor": {
         "author": "Auteur",
@@ -124,10 +134,12 @@
       },
       "menu": {
         "dashboard": "Tableau de bord {{productName}}",
+        "delete_history": "Supprimer l'historique du chat",
         "gallery": "Galerie d'apparences",
         "hide": "Masquer",
         "quiet_1h": "Silence pendant 1 heure",
         "quiet_resume": "Réactiver les notifications (silence jusqu'à {{time}})",
+        "reset_mochi": "Réinitialiser {{name}}",
         "settings": "Paramètres"
       },
       "mochiPage": {
@@ -215,7 +227,8 @@
       },
       "pinned": {
         "empty_hint": "Demandez à {{name}} d'épingler les fichiers que vous voulez suivre",
-        "unpin": "Désépingler"
+        "unpin": "Désépingler",
+        "unpin_named": "Désépingler {{name}}"
       },
       "preset": {
         "black": "Noir",
@@ -228,6 +241,21 @@
         "tabby": "Tigré",
         "tuxedo": "Smoking",
         "white": "Blanc"
+      },
+      "relativeTime": {
+        "days": "il y a {{count}} j",
+        "hours": "il y a {{count}} h",
+        "just_now": "à l'instant",
+        "minutes": "il y a {{count}} min"
+      },
+      "reset": {
+        "cancel": "Annuler",
+        "confirm": "Réinitialiser",
+        "desc": "Réinitialisation complète : efface la conversation, le journal d'activité, les captures d'écran et toutes les préférences apprises. « {{name}} » repart complètement à zéro.",
+        "failed": "Impossible de réinitialiser « {{name}} ». Le chat n'a pas été supprimé. Réessaie.",
+        "history_kept": "Tout le reste a été effacé, mais le chat n'a pas été supprimé. Appuie sur « Réinitialiser » pour supprimer aussi le chat.",
+        "owner_only": "Seul le propriétaire de ce Crew peut réinitialiser « {{name}} ».",
+        "title": "Réinitialiser « {{name}} » ?"
       },
       "settingsPanel": {
         "about": "À propos",
@@ -445,6 +473,9 @@
     }
   },
   "components": {
+    "chatInput": {
+      "more_actions": "Plus d'actions"
+    },
     "confirmDialog": {
       "cancel": "Annuler"
     }
@@ -454,6 +485,9 @@
     "mcp_servers": "Serveurs MCP"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "Attend votre réponse"
+    },
     "connectionsPage": {
       "not_verified_help": "La Kiro CLI détient le jeton {{provider}}, donc {{productName}} ne peut pas le vérifier. Si un agent peut utiliser {{provider}}, ça fonctionne. Sinon, autorise-le."
     },

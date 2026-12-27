@@ -9,7 +9,7 @@ import { BUILTIN_GHOST_ID } from '../src/builtinPacks'
 import PetWindow from '../src/entries/pet'
 import { setLanguageOverride } from '../src/host/i18n'
 import { answers, installHost, posts, refusal, removeHost, shortcut, STORED } from './settingsHarness'
-import { stubAppEvent } from './stubs/app-sdk'
+import { stubAppEvent, stubChatActivity } from './stubs/app-sdk'
 
 type Active = { active: boolean; x?: number; y?: number; dragging?: boolean }
 
@@ -36,6 +36,7 @@ function installPet() {
 
 const tick = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const publish = (event: string, data: unknown) => act(async () => stubAppEvent(event, data))
+const chat = (now: Parameters<typeof stubChatActivity>[0]) => act(async () => stubChatActivity(now))
 const says = (state: string) => publish('pet:state-change', { args: [state] })
 const move = (action: unknown) => publish('mochi:move', action)
 const sent = (path: string) => posts.filter(([p]) => p === path).map(([, body]) => body)
@@ -129,7 +130,7 @@ describe('its place', () => {
   it.each([null, { x: 'a' as unknown as number, y: 1 }])('is the bottom right the first time: %j', async (at) => {
     await mount(at)
     expect(spot()).toEqual([window.innerWidth - SIZE - 80, window.innerHeight - SIZE - 120])
-    expect(sent('/peeking')).toEqual([])
+    expect(sent('/peeking')).toEqual([{ peeking: false }])
   })
 
   it('is kept inside a display that is smaller now', async () => {
@@ -261,6 +262,9 @@ describe('at a side of the display', () => {
     await mount({ x: 0, y: 400 })
     expect(art()).toBe(toDataUri(peekSvg))
     expect(sent('/peeking')).toEqual([{ peeking: true }])
+    await bridge.activate({ active: false })
+    await bridge.activate({ active: true })
+    expect(sent('/peeking')).toEqual([{ peeking: true }, { peeking: true }])
     await says('thinking')
     await tick(150)
     expect(art()).toBe(toDataUri(peekThinkingSvg))
@@ -276,6 +280,16 @@ describe('at a side of the display', () => {
     expect(drawn()).toContain('robo-idle')
     expect(regions()[0].x).toBe(spot()[0] + shift)
   })
+})
+
+it('says that it no longer peeks when its display was unplugged and it is in the open on another', async () => {
+  // The copy on the display that stays. The one that said "peeking" is gone.
+  render(<PetWindow />)
+  await tick(50)
+  await bridge.activate({ active: false })
+  expect(sent('/peeking')).toEqual([])
+  await bridge.activate({ active: true, x: 300, y: 400 })
+  expect(sent('/peeking')).toEqual([{ peeking: false }])
 })
 
 describe('what it says', () => {
@@ -295,7 +309,7 @@ describe('what it says', () => {
 
     await notify('Again')
     fireEvent.click(box())
-    expect(bridge.broadcast).toHaveBeenCalledExactlyOnceWith({ petBubbleRead: true })
+    expect(bridge.broadcast).toHaveBeenLastCalledWith({ petBubbleRead: true })
     await tick(300)
     expect(screen.queryByText('Again')).toBeNull()
   })
@@ -374,7 +388,7 @@ describe('a walk', () => {
     await tick(6000)
     expect(spot()).toEqual([0, 400])
     expect(art()).toBe(toDataUri(peekSvg))
-    expect(sent('/peeking')).toEqual([{ peeking: true }])
+    expect(sent('/peeking')).toEqual([{ peeking: false }, { peeking: true }])
   })
 
   it('stops where the pet is grabbed', async () => {
@@ -418,11 +432,11 @@ describe('a drag', () => {
     to(80, 420)
     fireEvent.mouseUp(window)
     expect(spot()).toEqual([0, 420])
-    expect(sent('/peeking')).toEqual([{ peeking: true }])
+    expect(sent('/peeking')).toEqual([{ peeking: false }, { peeking: true }])
     // Taken out again, it stops peeking as soon as it moves.
     grab()
     to(400, 420)
-    expect(sent('/peeking')).toEqual([{ peeking: true }, { peeking: false }])
+    expect(sent('/peeking')).toEqual([{ peeking: false }, { peeking: true }, { peeking: false }])
   })
 
   it('moves the pet to another display with the desktop app', async () => {
@@ -548,6 +562,243 @@ describe('opening the chat', () => {
     act_()
     fireEvent.keyDown(pet(), { key: 'x' })
     expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
+    expect(bridge.close).not.toHaveBeenCalled()
+
+    await bridge.windowChange('panel', true)
+    act_()
+    expect(bridge.open).toHaveBeenCalledTimes(1)
+    expect(bridge.close).toHaveBeenCalledExactlyOnceWith('panel')
+  })
+})
+
+describe('a message for the chat', () => {
+  it('is said short, and a press opens the chat with the whole text', async () => {
+    await mount()
+    await publish('mochi:notify', { summary: 'Your briefing is ready', pushToChat: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Your briefing is ready' }))
+    expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
+    expect(bridge.broadcast).toHaveBeenLastCalledWith({ petBubbleRead: true })
+    await publish('mochi:notify', { summary: 'Only a word' })
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss message' }))
+    expect(bridge.open).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('what the chat does', () => {
+  const approval = () => screen.queryByRole('button', { name: 'Mochi needs your approval to continue' })
+  const answer = () => screen.queryByRole('button', { name: 'Mochi needs your answer to continue' })
+  const doing = () => pet().querySelector('img')?.title.split(': ')[1]
+  const messages = () => bridge.broadcast.mock.calls.map(([m]) => m)
+
+  it('shows on the pet: at work, then as the backend says', async () => {
+    await mount()
+    await chat('running')
+    await tick(200)
+    expect(doing()).toBe('working')
+    // The backend's own word of the same turn.
+    await says('thinking')
+    await tick(3000)
+    expect(doing()).toBe('working')
+    await chat('idle')
+    await tick(200)
+    expect(doing()).toBe('idle')
+    await says('idle')
+    await says('thinking')
+    await tick(3000)
+    expect(doing()).toBe('thinking')
+  })
+
+  it('does not stop a walk', async () => {
+    await mount()
+    await chat('running')
+    await tick(3000)
+    await move({ x: 900, y: 400 })
+    await tick(100)
+    expect(doing()).toBe('walking')
+    await tick(20_000)
+    expect(doing()).toBe('working')
+  })
+
+  it('ends a lasting mood, and wakes the pet for good', async () => {
+    answers['GET /pet-state'] = { state: 'offline', mood: 'sleepy', silentUntil: 0 }
+    await mount()
+    await tick(3000)
+    const asleep = art()
+    await chat('running')
+    await tick(3000)
+    expect(doing()).toBe('working')
+    expect(art()).not.toBe(asleep)
+    await chat('idle')
+    // Also when the backend is read again and still says the same.
+    await tick(70_000)
+    expect(doing()).toBe('idle')
+  })
+
+  it('shows a failure for three seconds, once', async () => {
+    await mount()
+    await chat('running')
+    await tick(2500)
+    await chat('failed')
+    await tick(200)
+    expect(doing()).toBe('error')
+    await tick(3000)
+    await tick(200)
+    expect(doing()).toBe('idle')
+  })
+
+  it('leaves out a failure from before it opened', async () => {
+    stubChatActivity('failed')
+    await mount()
+    await tick(200)
+    expect(doing()).toBe('idle')
+  })
+
+  it('says that a tool waits until the wait ends, over other bubbles', async () => {
+    await mount()
+    await chat('approval')
+    expect(approval()).toBeInTheDocument()
+    await publish('mochi:notify', { summary: 'Price fell' })
+    expect(screen.getByText('Price fell')).toBeInTheDocument()
+    await tick(60_000)
+    expect(screen.queryByText('Price fell')).toBeNull()
+    expect(approval()).toBeInTheDocument()
+    await chat('running')
+    expect(approval()).toBeNull()
+    await chat('question')
+    expect(answer()).toBeInTheDocument()
+    await tick(3000)
+    expect(doing()).toBe('idle')
+  })
+
+  it('opens the chat from the bubble, and says the next wait again', async () => {
+    await mount()
+    await bridge.windowChange('panel', true)
+    await chat('approval')
+    fireEvent.click(approval()!)
+    expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
+    expect(bridge.close).not.toHaveBeenCalled()
+    expect(messages()).toContainEqual({ petWaitRead: 'approval' })
+    expect(approval()).toBeNull()
+    await chat('running')
+    await chat('approval')
+    expect(approval()).toBeInTheDocument()
+  })
+
+  it('is put away on every display, also on one plugged in later', async () => {
+    await mount()
+    await chat('approval')
+    await bridge.hear('pet', { petWaitRead: 'approval' })
+    expect(approval()).toBeNull()
+    bridge.broadcast.mockClear()
+    await bridge.hear('pet', { petAsksHidden: true })
+    expect(messages()).toEqual([{ petWaitRead: 'approval' }])
+  })
+
+  it('is not said again by a copy that was told before it knew of the wait', async () => {
+    await mount()
+    await bridge.hear('pet', { petWaitRead: 'question' })
+    await chat('question')
+    expect(answer()).toBeNull()
+  })
+})
+
+describe('the turns of the chat, for the backend', () => {
+  const events = () => sent('/pet-event').map((body) => (body as { event: string }).event)
+  const told = () => bridge.broadcast.mock.calls.map(([m]) => m as { petTurnOpen?: boolean }).filter((m) => 'petTurnOpen' in m)
+  beforeEach(() => { answers['POST /pet-event'] = {} })
+
+  it('are told when they start and when they end, never twice', async () => {
+    await mount()
+    expect(events()).toEqual([])
+    await chat('running')
+    await tick(120_000)
+    expect(events()).toEqual(['user_input'])
+    await chat('approval')
+    await chat('running')
+    expect(events()).toEqual(['user_input', 'tool_call'])
+    await chat('idle')
+    await tick(120_000)
+    expect(events()).toEqual(['user_input', 'tool_call', 'task_complete'])
+    await chat('running')
+    await chat('failed')
+    await tick(5000)
+    expect(events().slice(3)).toEqual(['user_input', 'error'])
+  })
+
+  it('are told by the copy that has the pet alone', async () => {
+    await mount()
+    await bridge.activate({ active: false })
+    await chat('running')
+    await chat('idle')
+    await chat('running')
+    expect(events()).toEqual([])
+  })
+
+  it('are told while the pet is hidden', async () => {
+    await mount()
+    await bridge.press('hide-all')
+    await chat('running')
+    await chat('idle')
+    expect(events()).toEqual(['user_input', 'task_complete'])
+  })
+
+  it('are said once more by a copy that gets the pet in the middle of one', async () => {
+    await mount()
+    await bridge.activate({ active: false })
+    await chat('running')
+    await bridge.hear('pet', { petTurnOpen: true })
+    await bridge.activate({ active: true })
+    await tick(120_000)
+    expect(events()).toEqual(['user_input'])
+    expect(told()).toEqual([{ petTurnOpen: true }])
+    await chat('idle')
+    expect(events()).toEqual(['user_input', 'task_complete'])
+  })
+
+  it('end also when the copy that told the start is gone', async () => {
+    await mount()
+    await bridge.activate({ active: false })
+    await chat('running')
+    await bridge.hear('pet', { petTurnOpen: true })
+    await chat('idle')
+    expect(events()).toEqual([])
+    await bridge.activate({ active: true })
+    expect(events()).toEqual(['task_complete'])
+  })
+
+  it('are not ended again by a copy that gets the pet later', async () => {
+    await mount()
+    await bridge.activate({ active: false })
+    await chat('running')
+    await bridge.hear('pet', { petTurnOpen: true })
+    await chat('idle')
+    await bridge.hear('pet', { petTurnOpen: false })
+    await bridge.activate({ active: true })
+    expect(events()).toEqual([])
+  })
+
+  it('reach the backend in order, also when one is slow or lost', async () => {
+    let answer = (_: unknown) => {}
+    answers['POST /pet-event'] = () => new Promise((r) => { answer = r })
+    await mount()
+    await chat('running')
+    await chat('idle')
+    expect(events()).toEqual(['user_input'])
+    answers['POST /pet-event'] = {}
+    await act(async () => answer(new Response('', { status: 503 })))
+    await tick()
+    expect(events()).toEqual(['user_input', 'task_complete'])
+  })
+})
+
+describe('the shortcut of the chat', () => {
+  it('opens it, and closes it when it is open', async () => {
+    await mount()
+    await bridge.press('toggle-window')
+    expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
+    await bridge.windowChange('panel', true)
+    await bridge.press('toggle-window')
+    expect(bridge.close).toHaveBeenCalledExactlyOnceWith('panel')
   })
 })
 
@@ -571,6 +822,23 @@ describe('hiding', () => {
     expect(spot()).toEqual([300, 400])
     expect(bridge.open).toHaveBeenCalledExactlyOnceWith('panel')
     expect(sent('/presence').at(-1)).toEqual({ visible: true })
+  })
+
+  it('is told to a copy that opens later, which asks for it once', async () => {
+    await mount()
+    const asked = () => bridge.broadcast.mock.calls.filter(([m]) => (m as { petAsksHidden?: boolean }).petAsksHidden)
+    expect(asked()).toEqual([[{ petAsksHidden: true }]])
+    await bridge.activate({ active: true })
+    expect(asked()).toHaveLength(1)
+    // Shown, it has nothing to answer.
+    bridge.broadcast.mockClear()
+    await bridge.hear('pet', { petAsksHidden: true })
+    expect(bridge.broadcast).not.toHaveBeenCalled()
+    await bridge.press('hide-all')
+    bridge.broadcast.mockClear()
+    await bridge.hear('pet', { petAsksHidden: true })
+    expect(bridge.broadcast).toHaveBeenCalledExactlyOnceWith({ petHidden: true, reopenPanel: false })
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('holds for the copy the pet comes to, and leaves a closed chat closed', async () => {

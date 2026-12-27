@@ -1,80 +1,14 @@
-import { l as unreadSlots, n as WindowRoot, o as BUILT_IN_CAT_PRESETS, r as api, s as presetDisplayName } from "./chunks/WindowRoot-nKFMl5aw.mjs";
-import { a as toDataUri, c as isValidHexColor, d as REQUIRED_STATES, f as ESCAPE_PRIORITY, l as ALL_MOODS, m as useDocumentImeLatch, n as SpriteRenderer, o as applySvgColorMap, p as useEscapeLayer, r as LottieRenderer, s as extractSvgColors, t as useMenuKeyboard, u as OPTIONAL_STATES } from "./chunks/useMenuKeyboard-CBnyJVhF.mjs";
-import { f as i18nT, l as fmtList, o as resolveActivePackId } from "./chunks/builtinPacks-DJRSko--.mjs";
-import { i as stateLabel, n as moodLabel, r as slotLabel } from "./chunks/i18nKeys-CMKVcPOm.mjs";
-import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-v36dXqNl.mjs";
+import { l as unreadSlots, n as WindowRoot, o as BUILT_IN_CAT_PRESETS, r as api, s as presetDisplayName } from "./chunks/WindowRoot-Z0hfpiAe.mjs";
+import { t as useDialogFocusTrap } from "./chunks/useDialogFocusTrap-BV1_xjkp.mjs";
+import { f as i18nT, l as fmtList, o as resolveActivePackId } from "./chunks/builtinPacks-Cm4F5O0g.mjs";
+import { i as useDocumentImeLatch, n as ESCAPE_PRIORITY, r as useEscapeLayer, t as useMenuKeyboard } from "./chunks/useMenuKeyboard-SqM8O9z5.mjs";
+import { a as applySvgColorMap, c as ALL_MOODS, i as toDataUri, l as OPTIONAL_STATES, n as LottieRenderer, o as extractSvgColors, s as isValidHexColor, t as SpriteRenderer, u as REQUIRED_STATES } from "./chunks/SpriteRenderer-DUc6O-ME.mjs";
+import { i as stateLabel, n as moodLabel, r as slotLabel } from "./chunks/i18nKeys-DLMk3MgH.mjs";
+import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-DWAsStSK.mjs";
 import { useImeGuard } from "@kirocrew/app-sdk";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Cat, Check, ChevronDown, CornerDownRight, Download, Film, FolderOpen, LoaderCircle, Package, Palette, Pencil, Plus, Save, Sparkles, Trash2, X } from "lucide-react";
 import { Fragment as Fragment$1, jsx, jsxs } from "react/jsx-runtime";
-// src/host/useDialogFocusTrap.ts
-/**
-* Keyboard handling of a modal dialog, as the dashboard's hook of the same name:
-* focus moves in when it opens and back when it closes, and Tab stays inside.
-*/
-var FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex=\"-1\"])";
-/** What Tab can land on, in DOM order. */
-var tabStops = (container) => Array.from(container?.querySelectorAll(FOCUSABLE) ?? []).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
-var nextTrapOrder = 0;
-var armedTabTraps = /* @__PURE__ */ new Set();
-var newestArmedTrap = () => Math.max(-1, ...armedTabTraps);
-function useDialogFocusTrap(containerRef, onEscape, { enabled = true, handleEscape = true, restoreFocus = true } = {}) {
-	const [opener] = useState(() => document.activeElement);
-	useEffect(() => {
-		const active = document.activeElement;
-		const target = containerRef.current?.contains(active) ? opener : active;
-		const restoreTo = restoreFocus ? target : null;
-		(tabStops(containerRef.current)[0] ?? containerRef.current)?.focus({ preventScroll: true });
-		return () => restoreTo?.focus?.({ preventScroll: true });
-	}, [
-		containerRef,
-		restoreFocus,
-		opener
-	]);
-	const imeLatch = useDocumentImeLatch(enabled);
-	const mountOrderRef = useRef(0);
-	useLayoutEffect(() => {
-		mountOrderRef.current = ++nextTrapOrder;
-	}, []);
-	useLayoutEffect(() => {
-		if (!enabled) return;
-		const order = mountOrderRef.current;
-		armedTabTraps.add(order);
-		const onKey = (e) => {
-			if (e.key === "Escape" && handleEscape) {
-				if (!imeLatch.claimKey(e)) return;
-				onEscape();
-				return;
-			}
-			const container = containerRef.current;
-			if (e.key !== "Tab" || !container) return;
-			if (newestArmedTrap() !== order) return;
-			const items = tabStops(container).filter((el) => el.offsetParent !== null);
-			if (!items.length) return;
-			const firstEl = items[0];
-			const lastEl = items[items.length - 1];
-			const active = document.activeElement;
-			const wrapsForward = !e.shiftKey && active === lastEl;
-			const wrapsBackward = e.shiftKey && (active === firstEl || active === container);
-			const refocuses = !wrapsForward && !wrapsBackward && !container.contains(active);
-			if (!wrapsForward && !wrapsBackward && !refocuses) return;
-			if (!imeLatch.claimKey(e)) return;
-			e.preventDefault();
-			(wrapsBackward ? lastEl : firstEl).focus();
-		};
-		window.addEventListener("keydown", onKey, true);
-		return () => {
-			window.removeEventListener("keydown", onKey, true);
-			armedTabTraps.delete(order);
-		};
-	}, [
-		containerRef,
-		onEscape,
-		enabled,
-		handleEscape,
-		imeLatch
-	]);
-}
 // src/host/InlineStyledConfirm.tsx
 /**
 * A yes or no question over the window, styled inline as the dashboard's

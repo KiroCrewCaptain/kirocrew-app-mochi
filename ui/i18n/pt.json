@@ -13,8 +13,15 @@
           "system": "Sistema"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}} precisa da sua resposta para continuar",
+        "bubble_needs_approval_bare": "{{pet}} precisa da sua aprovação para continuar"
+      },
       "chatPanel": {
-        "dismiss": "Descartar"
+        "dismiss": "Descartar",
+        "pinned_files": "Arquivos fixados",
+        "pins": "Fixados",
+        "watchlist": "Lista de acompanhamento"
       },
       "color": {
         "belly": "Barriga",
@@ -37,6 +44,9 @@
         "save_preset": "Salvar como predefinição",
         "shadows": "Sombras",
         "tummy_paws": "Barriguinha / Coxins"
+      },
+      "deleteHistory": {
+        "failed": "Não foi possível excluir o histórico do chat. Tente de novo."
       },
       "editor": {
         "author": "Autor",
@@ -124,10 +134,12 @@
       },
       "menu": {
         "dashboard": "Painel do {{productName}}",
+        "delete_history": "Excluir histórico do chat",
         "gallery": "Galeria de aparências",
         "hide": "Ocultar",
         "quiet_1h": "Silêncio por 1 hora",
         "quiet_resume": "Retomar notificações (em silêncio até {{time}})",
+        "reset_mochi": "Redefinir {{name}}",
         "settings": "Configurações"
       },
       "mochiPage": {
@@ -215,7 +227,8 @@
       },
       "pinned": {
         "empty_hint": "Peça ao {{name}} para fixar os arquivos que você quer acompanhar",
-        "unpin": "Desafixar"
+        "unpin": "Desafixar",
+        "unpin_named": "Desafixar {{name}}"
       },
       "preset": {
         "black": "Preto",
@@ -228,6 +241,21 @@
         "tabby": "Rajado",
         "tuxedo": "Smoking",
         "white": "Branco"
+      },
+      "relativeTime": {
+        "days": "há {{count}} d",
+        "hours": "há {{count}} h",
+        "just_now": "agora mesmo",
+        "minutes": "há {{count}} min"
+      },
+      "reset": {
+        "cancel": "Cancelar",
+        "confirm": "Redefinir",
+        "desc": "Redefinição completa: limpa a conversa, o registro de atividades, as capturas de tela e todas as preferências aprendidas. “{{name}}” começa totalmente do zero.",
+        "failed": "Não foi possível redefinir “{{name}}”. O chat não foi excluído. Tente de novo.",
+        "history_kept": "Todo o resto foi limpo, mas o chat não foi excluído. Pressione “Redefinir” para excluir também o chat.",
+        "owner_only": "Somente o proprietário deste Crew pode redefinir “{{name}}”.",
+        "title": "Redefinir “{{name}}”?"
       },
       "settingsPanel": {
         "about": "Sobre",
@@ -445,6 +473,9 @@
     }
   },
   "components": {
+    "chatInput": {
+      "more_actions": "Mais ações"
+    },
     "confirmDialog": {
       "cancel": "Cancelar"
     }
@@ -454,6 +485,9 @@
     "mcp_servers": "Servidores MCP"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "Precisa da sua resposta"
+    },
     "connectionsPage": {
       "not_verified_help": "A Kiro CLI guarda o token do {{provider}}, então o {{productName}} não consegue verificá-lo. Se um agente consegue usar o {{provider}}, funciona. Se não, autorize."
     },

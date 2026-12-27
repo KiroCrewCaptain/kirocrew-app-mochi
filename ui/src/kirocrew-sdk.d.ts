@@ -64,7 +64,32 @@ declare module '@kirocrew/app-sdk' {
   export function useAppApi(): AppApi
   /** What this app's backend published. A host below level 124 never calls it. */
   export function useAppEvents(event: string, callback: (data: unknown) => void): void
-  export function useChatLauncher(): { openChat: (opts?: ChatLaunchOptions) => void }
+  export function useChatLauncher(): {
+    openChat: (opts?: ChatLaunchOptions) => void
+    /** Level 10. Create, or open again, a chat `permissions.chatLaunch` names; the answer is its key. */
+    createChat?: (opts: { slotKey: string; agent: string }) => Promise<string>
+    /** Level 121. The dashboard asks the person, and deletes the chat on their yes. */
+    requestDelete?: (opts: { slotKey: string }) => Promise<'deleted' | 'kept'>
+  }
+
+  /** What a `ChatPanel` shows (level 45). */
+  export type ChatPanelStatus =
+    | { state: 'opening' }
+    | { state: 'shown'; mids: string[] }
+    | { state: 'failed'; error: string }
+    | { state: 'gone' }
+
+  /** `failed`: the last turn ended without a reply. */
+  export type ChatActivity = 'idle' | 'running' | 'approval' | 'question' | 'failed'
+  /** What a chat `permissions.chatLaunch` names is doing. Level 125: look for it first. */
+  export function useChatActivity(slotKey: string): ChatActivity
+
+  /** The dashboard's own chat. */
+  export const ChatPanel: import('react').ComponentType<{
+    slotKey: string
+    conversationOnly?: boolean
+    onStatus?: (status: ChatPanelStatus) => void
+  }>
   export function useImeGuard(): ImeGuard
   export function useLanguageGeneration(): number
   export function activeLocale(): string
@@ -112,6 +137,8 @@ declare module '@kirocrew/app-sdk/ui' {
     action?: ReactNode
   } & Loose>
   export const PageHeader: ComponentType<{ title: ReactNode; subtitle?: string; actions?: ReactNode } & Loose>
+  /** The dashboard's own Markdown, with its rules for links, pictures and raw HTML. */
+  export const MarkdownRenderer: ComponentType<{ content: string }>
   export const Clickable: ComponentType<HTMLAttributes<HTMLElement> & Loose>
   export const InfoTip: ComponentType<{ text: string } & Loose>
   export const ErrorNotice: ComponentType<{

@@ -34,6 +34,10 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   },
 )
 
+export function MarkdownRenderer({ content }: { content: string }) {
+  return <div data-testid="markdown">{content}<a href="https://example.com/more">more</a></div>
+}
+
 export function Badge({ children, variant }: Loose & { variant?: string }) {
   return <span data-variant={variant}>{children as ReactNode}</span>
 }

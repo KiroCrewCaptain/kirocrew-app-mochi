@@ -13,8 +13,15 @@
           "system": "系统"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}} 需要你回答才能继续",
+        "bubble_needs_approval_bare": "{{pet}} 需要你批准才能继续"
+      },
       "chatPanel": {
-        "dismiss": "忽略"
+        "dismiss": "忽略",
+        "pinned_files": "已置顶文件",
+        "pins": "置顶",
+        "watchlist": "监视列表"
       },
       "color": {
         "belly": "腹部",
@@ -37,6 +44,9 @@
         "save_preset": "保存为预设",
         "shadows": "阴影细节",
         "tummy_paws": "肚皮/爪垫"
+      },
+      "deleteHistory": {
+        "failed": "无法删除聊天历史，请重试。"
       },
       "editor": {
         "author": "作者",
@@ -124,10 +134,12 @@
       },
       "menu": {
         "dashboard": "{{productName}} Dashboard",
+        "delete_history": "删除聊天历史",
         "gallery": "外观画廊",
         "hide": "隐藏",
         "quiet_1h": "安静 1 小时",
         "quiet_resume": "恢复通知（安静到 {{time}}）",
+        "reset_mochi": "重置 {{name}}",
         "settings": "设置"
       },
       "mochiPage": {
@@ -215,7 +227,8 @@
       },
       "pinned": {
         "empty_hint": "让 {{name}} 帮你钉住想追踪的文件",
-        "unpin": "取消钉住"
+        "unpin": "取消钉住",
+        "unpin_named": "取消钉住 {{name}}"
       },
       "preset": {
         "black": "黑猫",
@@ -228,6 +241,21 @@
         "tabby": "虎斑猫",
         "tuxedo": "奶牛猫",
         "white": "白猫"
+      },
+      "relativeTime": {
+        "days": "{{count}} 天前",
+        "hours": "{{count}} 小时前",
+        "just_now": "刚刚",
+        "minutes": "{{count}} 分钟前"
+      },
+      "reset": {
+        "cancel": "取消",
+        "confirm": "重置",
+        "desc": "完全重置：清除对话、活动日志、截图和所有学习偏好。“{{name}}”将从零开始。",
+        "failed": "无法重置“{{name}}”。聊天没有删除。请重试。",
+        "history_kept": "其他内容已清除，但聊天没有删除。按“重置”即可把聊天也删除。",
+        "owner_only": "只有这个 Crew 的所有者才能重置“{{name}}”。",
+        "title": "重置“{{name}}”？"
       },
       "settingsPanel": {
         "about": "关于",
@@ -431,6 +459,9 @@
     }
   },
   "components": {
+    "chatInput": {
+      "more_actions": "更多操作"
+    },
     "confirmDialog": {
       "cancel": "取消"
     }
@@ -440,6 +471,9 @@
     "mcp_servers": "MCP 服务器"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "需要你回答"
+    },
     "connectionsPage": {
       "not_verified_help": "{{provider}} 令牌由 Kiro CLI 持有，所以 {{productName}} 无法检查。如果代理可以使用 {{provider}}，就是正常的。否则，请授权。"
     },

@@ -1,6 +1,7 @@
-import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-nKFMl5aw.mjs";
-import { f as ESCAPE_PRIORITY, i as AnimationResolver, n as SpriteRenderer, p as useEscapeLayer, r as LottieRenderer, t as useMenuKeyboard } from "./chunks/useMenuKeyboard-CBnyJVhF.mjs";
-import { N as appFetch, c as fmtDateFields, f as i18nT, n as DEFAULT_PET_NAME, o as resolveActivePackId, r as builtinPackDetail, s as resolvePetName, t as BUILTIN_MOCHI_ID, w as getQuietUntil, x as getPetState } from "./chunks/builtinPacks-DJRSko--.mjs";
+import { a as CHAT, i as useChatState, n as MenuLine, r as MenuRow, t as Menu } from "./chunks/Menu-CXyko0JM.mjs";
+import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-Z0hfpiAe.mjs";
+import { n as LottieRenderer, r as AnimationResolver, t as SpriteRenderer } from "./chunks/SpriteRenderer-DUc6O-ME.mjs";
+import { C as getPetState, E as getQuietUntil, F as appFetch, c as fmtDateFields, f as i18nT, n as DEFAULT_PET_NAME, o as resolveActivePackId, r as builtinPackDetail, s as resolvePetName, t as BUILTIN_MOCHI_ID } from "./chunks/builtinPacks-Cm4F5O0g.mjs";
 import { n as formatShortcut } from "./chunks/shortcut-lD9bXeqF.mjs";
 import { useAppEvents } from "@kirocrew/app-sdk";
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -111,6 +112,11 @@ var reportWalkDone = () => report("/walk-done", {});
 var reportWalked = (pixels) => {
 	if (pixels > 0) report("/walk-distance", { pixels });
 };
+var lastTurnEvent = Promise.resolve();
+/** What the chat's turn does, in the order it happened: an end must not overtake its start. */
+function reportTurn(event) {
+	lastTurnEvent = lastTurnEvent.then(() => post("/pet-event", { event })).catch(() => {});
+}
 /** The display the pet is on, which only a page on it can see. Mochi asks for it before a move. */
 function reportDisplay() {
 	const { availLeft = 0, availTop = 0, availWidth, availHeight } = window.screen;
@@ -137,7 +143,7 @@ function reportDisplay() {
 /** Hold back what is not critical for *minutes*; 0 ends it. */
 var setQuiet = (minutes) => post("/quiet", { minutes });
 // src/pet/PetBubble.tsx
-/** What the pet says: one bubble, above it or below, that a click puts away. */
+/** What the pet says: one bubble, above it or below. */
 var FADE_MS$1 = 300;
 var SHOWN_MS = 6e3;
 function useBubble() {
@@ -152,11 +158,12 @@ function useBubble() {
 		timer.current = setTimeout(() => setBubble(null), FADE_MS$1);
 	}, []);
 	/** A *sticky* one stays until it is clicked. */
-	const say = useCallback((text, sticky = false) => {
+	const say = useCallback((text, { sticky = false, more = false } = {}) => {
 		clearTimeout(timer.current);
 		setBubble({
 			text,
-			fading: false
+			fading: false,
+			more
 		});
 		if (!sticky) timer.current = setTimeout(dismiss, SHOWN_MS);
 	}, [dismiss]);
@@ -166,6 +173,28 @@ function useBubble() {
 		say,
 		dismiss
 	};
+}
+/**
+* The bubble of a wait: it stays until the wait ends, or until it was read, on this
+* display or another. *read* is the wait another copy already put away.
+*/
+function useWaitBubble(chat) {
+	const wait = chat === "approval" || chat === "question" ? chat : null;
+	const [read, setRead] = useState(null);
+	const before = useRef(wait);
+	useEffect(() => {
+		const ended = before.current;
+		before.current = wait;
+		if (ended && ended !== wait) setRead((r) => r === ended ? null : r);
+	}, [wait]);
+	return {
+		wait: wait === read ? null : wait,
+		read,
+		noteRead: setRead
+	};
+}
+function waitText(wait, pet) {
+	return wait === "approval" ? i18nT("apps.mochi.approval.bubble_needs_approval_bare", { pet }) : i18nT("apps.mochi.approval.bubble_needs_answer", { pet });
 }
 var MAX_WIDTH = 240;
 /** Kept free at the sides of the display. */
@@ -179,7 +208,7 @@ var COLORS = {
 	shadow: "rgba(0,0,0,0.45)"
 };
 /** *pet* is where the pet is drawn. *onBox* hears the box the bubble takes. */
-function PetBubble({ bubble, pet, onDismiss, onBox }) {
+function PetBubble({ bubble, pet, label, onPress, onBox }) {
 	const ref = useRef(null);
 	const [size, setSize] = useState({
 		width: MAX_WIDTH,
@@ -230,12 +259,12 @@ function PetBubble({ bubble, pet, onDismiss, onBox }) {
 		ref,
 		role: "button",
 		tabIndex: 0,
-		"aria-label": i18nT("apps.mochi.petWidget.dismiss_bubble"),
-		onClick: onDismiss,
+		"aria-label": label,
+		onClick: onPress,
 		onKeyDown: (e) => {
 			if (e.key === "Enter" || e.key === " ") {
 				e.preventDefault();
-				onDismiss();
+				onPress();
 			}
 		},
 		style: {
@@ -309,16 +338,30 @@ function useHidden(bridge) {
 			reopenPanel: reopenPanel.current
 		});
 	}, [bridge]);
+	const toggleChat = useCallback(() => {
+		if (panelOpen.current) bridge.close(PANEL);
+		else bridge.open(PANEL);
+	}, [bridge]);
 	useEffect(() => {
+		let asked = false;
 		const offs = [
+			bridge.onActive?.(() => {
+				if (!asked) bridge.broadcast?.({ petAsksHidden: true });
+				asked = true;
+			}),
 			bridge.onShortcut((id) => {
 				if (id === "hide-all") toggle();
+				else if (id === "toggle-window") toggleChat();
 			}),
 			bridge.onWindowChange?.((id, open) => {
 				if (id === "panel") panelOpen.current = open;
 			}),
 			bridge.onMessage?.((_from, message) => {
 				const said = message;
+				if (said?.petAsksHidden === true && now.current) bridge.broadcast?.({
+					petHidden: true,
+					reopenPanel: reopenPanel.current
+				});
 				if (typeof said?.petHidden !== "boolean") return;
 				reopenPanel.current = said.reopenPanel === true;
 				setHidden(said.petHidden);
@@ -327,11 +370,47 @@ function useHidden(bridge) {
 		return () => {
 			for (const off of offs) off?.();
 		};
-	}, [bridge, toggle]);
+	}, [
+		bridge,
+		toggle,
+		toggleChat
+	]);
 	return {
 		hidden,
-		toggle
+		toggle,
+		toggleChat
 	};
+}
+/**
+* Tell the backend when a turn of the chat starts and ends: during one it holds back
+* what Mochi would say on its own. One copy speaks for all, also while the pet is
+* hidden. A copy that gets the pet in the middle of a turn says it once more, and one
+* that gets it after a turn whose end nobody told says the end.
+*/
+function useTurnReport(bridge, speaks, chat) {
+	const open = chat === "running" || chat === "approval" || chat === "question";
+	const waits = open && chat !== "running";
+	const now = useRef(chat);
+	now.current = chat;
+	/** The last word of any copy: a turn is open. */
+	const toldOpen = useRef(false);
+	useEffect(() => bridge.onMessage?.((_from, message) => {
+		const said = message?.petTurnOpen;
+		if (typeof said === "boolean") toldOpen.current = said;
+	}), [bridge]);
+	useEffect(() => {
+		if (!speaks || !open && !toldOpen.current) return;
+		reportTurn(open ? "user_input" : now.current === "error" ? "error" : "task_complete");
+		toldOpen.current = open;
+		bridge.broadcast?.({ petTurnOpen: open });
+	}, [
+		bridge,
+		speaks,
+		open
+	]);
+	useEffect(() => {
+		if (speaks && waits) reportTurn("tool_call");
+	}, [speaks, waits]);
 }
 var PRESENCE_MS = 3e4;
 /**
@@ -354,68 +433,7 @@ function usePresence(speaks, shown) {
 }
 // src/pet/PetMenu.tsx
 /** The menu a right-click on the pet opens. */
-/** Mochi's own chat, which the dashboard is opened on. */
-var CHAT = "mochi";
-function Row({ label, Icon, shortcut, onPick }) {
-	return /* @__PURE__ */ jsx("div", {
-		role: "menuitem",
-		tabIndex: 0,
-		onClick: onPick,
-		onKeyDown: (e) => {
-			if (e.key === "Enter" || e.key === " ") {
-				e.preventDefault();
-				e.stopPropagation();
-				onPick();
-			}
-		},
-		style: {
-			padding: "6px 16px",
-			fontSize: 12,
-			cursor: "pointer",
-			color: "var(--text)"
-		},
-		onMouseEnter: (e) => {
-			e.currentTarget.style.background = "rgba(255,255,255,0.1)";
-		},
-		onMouseLeave: (e) => {
-			e.currentTarget.style.background = "transparent";
-		},
-		children: /* @__PURE__ */ jsxs("span", {
-			style: {
-				display: "flex",
-				alignItems: "center",
-				gap: 8
-			},
-			children: [
-				/* @__PURE__ */ jsx("span", {
-					style: {
-						width: 14,
-						display: "inline-flex",
-						alignItems: "center",
-						justifyContent: "center",
-						flexShrink: 0,
-						opacity: .85
-					},
-					children: /* @__PURE__ */ jsx(Icon, { size: 13 })
-				}),
-				label,
-				shortcut && /* @__PURE__ */ jsx("span", {
-					style: {
-						marginLeft: "auto",
-						paddingLeft: 16,
-						fontSize: 11,
-						color: "var(--text-muted)",
-						flexShrink: 0
-					},
-					children: shortcut
-				})
-			]
-		})
-	});
-}
 function PetMenu({ at, bridge, onHide, onFailed, onClose }) {
-	const ref = useRef(null);
-	const [place, setPlace] = useState(at);
 	const [quietUntil, setQuietUntil] = useState(0);
 	const [hideKeys, setHideKeys] = useState("");
 	useEffect(() => {
@@ -431,34 +449,6 @@ function PetMenu({ at, bridge, onHide, onFailed, onClose }) {
 			alive = false;
 		};
 	}, [bridge]);
-	useMenuKeyboard({
-		enabled: true,
-		containerRef: ref
-	});
-	useEscapeLayer(true, onClose, ESCAPE_PRIORITY.menu);
-	useLayoutEffect(() => {
-		const box = ref.current?.getBoundingClientRect();
-		if (!box) return;
-		setPlace({
-			x: at.x + box.width > window.innerWidth ? Math.max(0, at.x - box.width) : at.x,
-			y: at.y + box.height > window.innerHeight ? Math.max(0, at.y - box.height) : at.y
-		});
-	}, [
-		at,
-		quietUntil,
-		hideKeys
-	]);
-	useEffect(() => {
-		const outside = (e) => {
-			if (!ref.current?.contains(e.target)) onClose();
-		};
-		window.addEventListener("mousedown", outside, true);
-		window.addEventListener("blur", onClose);
-		return () => {
-			window.removeEventListener("mousedown", outside, true);
-			window.removeEventListener("blur", onClose);
-		};
-	}, [onClose]);
 	const pick = (action) => () => {
 		onClose();
 		action();
@@ -466,61 +456,41 @@ function PetMenu({ at, bridge, onHide, onFailed, onClose }) {
 	const quiet = (minutes) => pick(() => {
 		setQuiet(minutes).catch(onFailed);
 	});
-	return /* @__PURE__ */ jsxs("div", {
-		ref,
-		role: "menu",
-		style: {
-			position: "fixed",
-			left: place.x,
-			top: place.y,
-			zIndex: 99999,
-			minWidth: 160,
-			padding: "4px 0",
-			background: "var(--bg-elevated)",
-			border: "1px solid var(--border)",
-			borderRadius: 6,
-			boxShadow: "0 4px 12px var(--shadow)",
-			whiteSpace: "nowrap"
-		},
+	return /* @__PURE__ */ jsxs(Menu, {
+		at,
+		onClose,
 		children: [
-			/* @__PURE__ */ jsx(Row, {
+			/* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.gallery"),
 				Icon: Palette,
 				onPick: pick(() => bridge.open("avatar"))
 			}),
-			/* @__PURE__ */ jsx(Row, {
+			/* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.settings"),
 				Icon: Settings,
 				onPick: pick(() => bridge.open("settings"))
 			}),
-			/* @__PURE__ */ jsx(Row, {
+			/* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.dashboard"),
 				Icon: LayoutDashboard,
 				onPick: pick(() => {
 					bridge.showSession?.(CHAT);
 				})
 			}),
-			/* @__PURE__ */ jsx("div", {
-				role: "separator",
-				style: {
-					height: 1,
-					background: "var(--border)",
-					margin: "2px 0"
-				}
-			}),
-			quietUntil > 0 ? /* @__PURE__ */ jsx(Row, {
+			/* @__PURE__ */ jsx(MenuLine, {}),
+			quietUntil > 0 ? /* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.quiet_resume", { time: fmtDateFields(quietUntil, {
 					hour: "2-digit",
 					minute: "2-digit"
 				}) }),
 				Icon: Bell,
 				onPick: quiet(0)
-			}) : /* @__PURE__ */ jsx(Row, {
+			}) : /* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.quiet_1h"),
 				Icon: BellOff,
 				onPick: quiet(60)
 			}),
-			/* @__PURE__ */ jsx(Row, {
+			/* @__PURE__ */ jsx(MenuRow, {
 				label: i18nT("apps.mochi.menu.hide"),
 				Icon: EyeOff,
 				shortcut: hideKeys,
@@ -710,7 +680,10 @@ function useLook(change) {
 	};
 }
 // src/pet/usePetState.ts
-/** What the pet is doing and how it feels, as Mochi's backend says. */
+/**
+* What the pet is doing and how it feels: what the chat does first, else what
+* Mochi's backend says. A walk is drawn over both by the widget.
+*/
 /** A state is shown at least this long, so that it can be seen. */
 var MIN_SHOWN_MS = 2e3;
 var MOOD_MS = 3e3;
@@ -719,19 +692,32 @@ var PASSING_MOODS = /* @__PURE__ */ new Set([
 	"scared",
 	"curious"
 ]);
+/** While the chat waits for an answer the pet rests. */
+var CHAT_FACE = {
+	running: "working",
+	approval: "working",
+	question: "idle",
+	error: "error"
+};
 var firstArg = (data) => {
 	const args = data?.args;
 	return Array.isArray(args) && typeof args[0] === "string" ? args[0] : "";
 };
-function usePetState(change) {
+function usePetState(chat, change) {
 	const [state, setState] = useState("idle");
 	const [mood, setMood] = useState("neutral");
 	const shown = useRef(state);
 	shown.current = state;
 	const latest = useRef({
-		state: "",
+		state: "idle",
 		mood: ""
 	});
+	const chatFace = CHAT_FACE[chat];
+	const face = useRef(chatFace);
+	/** Awake although the backend still says `offline`, until it says something else. */
+	const woken = useRef(false);
+	/** What is on screen, or waits to be. */
+	const aimed = useRef(state);
 	const holdUntil = useRef(0);
 	const waiting = useRef(void 0);
 	const moodTimer = useRef(void 0);
@@ -739,10 +725,11 @@ function usePetState(change) {
 	changeRef.current = change;
 	/** A mood that lasts ends when the person or the work moves the pet on. */
 	const endLastingMood = useCallback(() => setMood((m) => PASSING_MOODS.has(m) ? m : "neutral"), []);
-	const noteState = useCallback((next) => {
-		if (!next || latest.current.state === next) return;
-		latest.current.state = next;
-		if (next === "thinking" || next === "walking") endLastingMood();
+	const aim = useCallback(() => {
+		const { state: said } = latest.current;
+		const next = face.current ?? (woken.current && said === "offline" ? "idle" : said);
+		if (aimed.current === next) return;
+		aimed.current = next;
 		const show = () => {
 			changeRef.current(() => setState(next), shown.current, next);
 			if (next !== "idle" && next !== "walking") holdUntil.current = Date.now() + MIN_SHOWN_MS;
@@ -751,7 +738,26 @@ function usePetState(change) {
 		const wait = holdUntil.current - Date.now();
 		if (wait <= 0) show();
 		else waiting.current = setTimeout(show, wait);
-	}, [endLastingMood]);
+	}, []);
+	const noteState = useCallback((next) => {
+		if (!next || latest.current.state === next) return;
+		latest.current.state = next;
+		woken.current = false;
+		if (next === "thinking" || next === "walking") endLastingMood();
+		aim();
+	}, [aim, endLastingMood]);
+	useEffect(() => {
+		face.current = chatFace;
+		if (chatFace) {
+			endLastingMood();
+			woken.current = true;
+		} else if (latest.current.state !== "offline") latest.current.state = "idle";
+		aim();
+	}, [
+		chatFace,
+		aim,
+		endLastingMood
+	]);
 	const noteMood = useCallback((next) => {
 		latest.current.mood = next;
 		clearTimeout(moodTimer.current);
@@ -777,8 +783,9 @@ function usePetState(change) {
 		reread,
 		wake: useCallback(() => {
 			endLastingMood();
-			setState((s) => s === "offline" ? "idle" : s);
-		}, [endLastingMood])
+			woken.current = true;
+			aim();
+		}, [aim, endLastingMood])
 	};
 }
 // src/pet/useWalking.ts
@@ -899,7 +906,7 @@ function PetArt({ source, sprite, title }) {
 		draggable: false
 	});
 }
-function PetWidget({ bridge, active, arrival, hidden, onHide }) {
+function PetWidget({ bridge, chat, active, arrival, hidden, onHide, onChat }) {
 	const shown = active && !hidden;
 	const [pos, setPos] = useState(savedPosition);
 	const at = useRef(pos);
@@ -908,9 +915,10 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 		setPos(p);
 	}, []);
 	const [edge, setEdge] = useState(null);
-	const tucked = useRef(edge);
+	/** What the backend was told; `undefined` in a copy that has not had the pet yet. */
+	const tucked = useRef();
 	const tuck = useCallback((next) => {
-		if (next === null !== (tucked.current === null)) reportPeeking(next !== null);
+		if (tucked.current === void 0 || next === null !== (tucked.current === null)) reportPeeking(next !== null);
 		tucked.current = next;
 		setEdge(next);
 	}, []);
@@ -923,12 +931,13 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 		}, FADE_MS);
 	}, []);
 	const { name, look, reread: rereadLook } = useLook(fade);
-	const { state, mood, reread: rereadState, wake } = usePetState((apply, from, to) => {
+	const { state, mood, reread: rereadState, wake } = usePetState(chat, (apply, from, to) => {
 		const art = (s) => (edge ? look.art.resolvePeek(s) : look.art.resolve(s, mood)).uri;
 		if (art(from) === art(to)) apply();
 		else fade(apply);
 	});
 	const { bubble, say, dismiss } = useBubble();
+	const { wait, read, noteRead } = useWaitBubble(chat);
 	const [bubbleBox, setBubbleBox] = useState(null);
 	const [menu, setMenu] = useState(null);
 	const closeMenu = useCallback(() => setMenu(null), []);
@@ -957,10 +966,14 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 		}
 	});
 	useEffect(() => {
-		if (!active) return;
+		if (!active) {
+			tucked.current = void 0;
+			setEdge(null);
+			return;
+		}
 		handOver(arrival?.dragging === true);
 		moveTo(arrival ?? savedPosition());
-		if (!arrival?.dragging) tuck(edgeAt(at.current.x));
+		tuck(arrival?.dragging ? null : edgeAt(at.current.x));
 		reportDisplay();
 		window.addEventListener("resize", reportDisplay);
 		return () => {
@@ -968,8 +981,6 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 			handOver(false);
 			stop();
 			closeMenu();
-			tucked.current = null;
-			setEdge(null);
 		};
 	}, [
 		active,
@@ -1001,14 +1012,27 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 	});
 	useAppEvents("mochi:notify", (data) => {
 		const said = data;
-		if (typeof said?.summary === "string" && said.summary) say(said.summary, said.sticky === true);
+		if (typeof said?.summary !== "string" || !said.summary) return;
+		say(said.summary, {
+			sticky: said.sticky === true,
+			more: said.pushToChat === true
+		});
 	});
 	useEffect(() => bridge.onMessage?.((_from, message) => {
-		if (message?.petBubbleRead === true) dismiss();
-	}), [bridge, dismiss]);
+		const said = message;
+		if (said?.petBubbleRead === true) dismiss();
+		if (said?.petWaitRead === "approval" || said?.petWaitRead === "question") noteRead(said.petWaitRead);
+		if (said?.petAsksHidden === true && read) bridge.broadcast?.({ petWaitRead: read });
+	}), [
+		bridge,
+		dismiss,
+		noteRead,
+		read
+	]);
 	const readBubble = () => {
 		dismiss();
 		bridge.broadcast?.({ petBubbleRead: true });
+		if (bubble?.more) bridge.open(PANEL);
 	};
 	const shift = edge && !look.art.hasPeek() ? edge === "left" ? -60 : PEEK_SHIFT : 0;
 	const petX = pos.x + shift;
@@ -1040,6 +1064,12 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 	if (!shown) return null;
 	const openChat = () => {
 		wake();
+		onChat();
+	};
+	/** Its answer is given in the chat. */
+	const answerWait = () => {
+		noteRead(wait);
+		bridge.broadcast?.({ petWaitRead: wait });
 		bridge.open(PANEL);
 	};
 	const doing = gait ? "walking" : state;
@@ -1051,15 +1081,27 @@ function PetWidget({ bridge, active, arrival, hidden, onHide }) {
 		gait?.tilt ? `rotate(${gait.tilt}deg)` : ""
 	].filter(Boolean).join(" ");
 	return /* @__PURE__ */ jsxs(Fragment$1, { children: [
-		bubble && /* @__PURE__ */ jsx(PetBubble, {
+		bubble ? /* @__PURE__ */ jsx(PetBubble, {
 			bubble,
 			pet: {
 				x: petX,
 				y: pos.y
 			},
-			onDismiss: readBubble,
+			label: bubble.more ? void 0 : i18nT("apps.mochi.petWidget.dismiss_bubble"),
+			onPress: readBubble,
 			onBox: setBubbleBox
-		}),
+		}, "said") : wait && /* @__PURE__ */ jsx(PetBubble, {
+			bubble: {
+				text: waitText(wait, name),
+				fading: false
+			},
+			pet: {
+				x: petX,
+				y: pos.y
+			},
+			onPress: answerWait,
+			onBox: setBubbleBox
+		}, wait),
 		/* @__PURE__ */ jsx("div", {
 			role: "button",
 			tabIndex: 0,
@@ -1139,14 +1181,18 @@ var PetErrorBoundary = class extends Component {
 };
 function PetHost({ bridge }) {
 	const { active, arrival } = useActive(bridge);
-	const { hidden, toggle } = useHidden(bridge);
+	const { hidden, toggle, toggleChat } = useHidden(bridge);
+	const chat = useChatState();
 	usePresence(active, !hidden);
+	useTurnReport(bridge, active, chat);
 	return /* @__PURE__ */ jsx(PetErrorBoundary, { children: /* @__PURE__ */ jsx(PetWidget, {
 		bridge,
+		chat,
 		active,
 		arrival,
 		hidden,
-		onHide: toggle
+		onHide: toggle,
+		onChat: toggleChat
 	}) });
 }
 function PetWindow() {

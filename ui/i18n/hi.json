@@ -13,8 +13,15 @@
           "system": "सिस्टम"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}} को आगे बढ़ने के लिए तुम्हारा उत्तर चाहिए",
+        "bubble_needs_approval_bare": "{{pet}} को आगे बढ़ने के लिए तुम्हारी मंज़ूरी चाहिए"
+      },
       "chatPanel": {
-        "dismiss": "खारिज करें"
+        "dismiss": "खारिज करें",
+        "pinned_files": "पिन की गई फ़ाइलें",
+        "pins": "पिन",
+        "watchlist": "निगरानी सूची"
       },
       "color": {
         "belly": "पेट",
@@ -37,6 +44,9 @@
         "save_preset": "प्रीसेट के रूप में सहेजें",
         "shadows": "छायाएँ",
         "tummy_paws": "पेट / गद्दियाँ"
+      },
+      "deleteHistory": {
+        "failed": "चैट इतिहास नहीं हटाया जा सका। फिर से कोशिश करो।"
       },
       "editor": {
         "author": "लेखक",
@@ -124,10 +134,12 @@
       },
       "menu": {
         "dashboard": "{{productName}} डैशबोर्ड",
+        "delete_history": "चैट इतिहास हटाएँ",
         "gallery": "रूप गैलरी",
         "hide": "छिपाएँ",
         "quiet_1h": "1 घंटे के लिए शांत",
         "quiet_resume": "नोटिफ़िकेशन फिर से चालू करो ({{time}} तक शांत)",
+        "reset_mochi": "{{name}} रीसेट करें",
         "settings": "सेटिंग्स"
       },
       "mochiPage": {
@@ -215,7 +227,8 @@
       },
       "pinned": {
         "empty_hint": "{{name}} से उन फ़ाइलों को पिन करने के लिए कहो जिन्हें तुम ट्रैक करना चाहते हो",
-        "unpin": "अनपिन करें"
+        "unpin": "अनपिन करें",
+        "unpin_named": "{{name}} अनपिन करो"
       },
       "preset": {
         "black": "काला",
@@ -228,6 +241,21 @@
         "tabby": "टैबी",
         "tuxedo": "टक्सीडो",
         "white": "सफ़ेद"
+      },
+      "relativeTime": {
+        "days": "{{count}} दिन पहले",
+        "hours": "{{count}} घंटे पहले",
+        "just_now": "अभी",
+        "minutes": "{{count}} मिनट पहले"
+      },
+      "reset": {
+        "cancel": "रद्द करो",
+        "confirm": "रीसेट करो",
+        "desc": "पूर्ण रीसेट: बातचीत, गतिविधि लॉग, स्क्रीनशॉट और सभी सीखी गई प्राथमिकताएँ मिटा देता है। “{{name}}” पूरी तरह नए सिरे से शुरू करता है।",
+        "failed": "“{{name}}” रीसेट नहीं हो सका। चैट नहीं हटाई गई। फिर से कोशिश करो।",
+        "history_kept": "बाकी सब मिटा दिया गया, लेकिन चैट नहीं हटाई गई। चैट भी हटाने के लिए “रीसेट करो” दबाओ।",
+        "owner_only": "केवल इस Crew का मालिक “{{name}}” को रीसेट कर सकता है।",
+        "title": "“{{name}}” रीसेट करना है?"
       },
       "settingsPanel": {
         "about": "जानकारी",
@@ -438,6 +466,9 @@
     }
   },
   "components": {
+    "chatInput": {
+      "more_actions": "और कार्रवाइयां"
+    },
     "confirmDialog": {
       "cancel": "रद्द करें"
     }
@@ -447,6 +478,9 @@
     "mcp_servers": "MCP सर्वर"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "तुम्हारा उत्तर चाहिए"
+    },
     "connectionsPage": {
       "not_verified_help": "{{provider}} का टोकन Kiro CLI के पास है, इसलिए {{productName}} इसे जाँच नहीं सकता। अगर कोई एजेंट {{provider}} इस्तेमाल कर सकता है, तो यह काम करता है। नहीं तो इसे अधिकृत करो।"
     },

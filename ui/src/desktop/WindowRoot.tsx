@@ -77,16 +77,19 @@ export function OverlayRoot({ children }: { children: (bridge: DesktopWindowBrid
  * Children given as a function are drawn again on a language change, not mounted
  * again: what the person typed stays.
  */
-export function WindowRoot({ title, children }: {
-  title: string | (() => string)
+export function WindowRoot({ title, tools, children }: {
+  title: string | (() => ReactNode)
+  /** Buttons in the title bar, before the one that closes the window. */
+  tools?: () => ReactNode
   children: ReactNode | (() => ReactNode)
 }) {
   const { bridge, language } = useDesktopWindow()
   if (!bridge) return null
   return (
     <div className="mochi-window">
-      <div className="mochi-window-bar">
+      <div className={tools ? 'mochi-window-bar mochi-window-bar-tools' : 'mochi-window-bar'}>
         <span>{typeof title === 'function' ? title() : title}</span>
+        {tools?.()}
         <button type="button" aria-label={i18nT('apps.mochi.watchPanel.close')} onClick={requestClose}>
           <X size={14} />
         </button>

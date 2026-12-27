@@ -13,8 +13,15 @@
           "system": "System"
         }
       },
+      "approval": {
+        "bubble_needs_answer": "{{pet}} needs your answer to continue",
+        "bubble_needs_approval_bare": "{{pet}} needs your approval to continue"
+      },
       "chatPanel": {
-        "dismiss": "Dismiss"
+        "dismiss": "Dismiss",
+        "pinned_files": "Pinned Files",
+        "pins": "Pins",
+        "watchlist": "Watchlist"
       },
       "color": {
         "belly": "Belly",
@@ -37,6 +44,9 @@
         "save_preset": "Save as Preset",
         "shadows": "Shadows",
         "tummy_paws": "Tummy / Pads"
+      },
+      "deleteHistory": {
+        "failed": "Could not delete the chat history. Try again."
       },
       "editor": {
         "author": "Author",
@@ -124,10 +134,12 @@
       },
       "menu": {
         "dashboard": "{{productName}} Dashboard",
+        "delete_history": "Delete chat history",
         "gallery": "Appearance Gallery",
         "hide": "Hide",
         "quiet_1h": "Quiet for 1 hour",
         "quiet_resume": "Resume notifications (quiet until {{time}})",
+        "reset_mochi": "Reset {{name}}",
         "settings": "Settings"
       },
       "mochiPage": {
@@ -215,7 +227,8 @@
       },
       "pinned": {
         "empty_hint": "Ask {{name}} to pin files you want to track",
-        "unpin": "Unpin"
+        "unpin": "Unpin",
+        "unpin_named": "Unpin {{name}}"
       },
       "preset": {
         "black": "Black",
@@ -228,6 +241,21 @@
         "tabby": "Tabby",
         "tuxedo": "Tuxedo",
         "white": "White"
+      },
+      "relativeTime": {
+        "days": "{{count}}d ago",
+        "hours": "{{count}}h ago",
+        "just_now": "just now",
+        "minutes": "{{count}}m ago"
+      },
+      "reset": {
+        "cancel": "Cancel",
+        "confirm": "Reset",
+        "desc": "Full reset: clears conversation, activity log, screenshots, and all learned preferences. “{{name}}” starts completely fresh.",
+        "failed": "Could not reset “{{name}}”. The chat was not deleted. Try again.",
+        "history_kept": "Everything else was cleared, but the chat was not deleted. Press “Reset” to delete the chat too.",
+        "owner_only": "Only the owner of this Crew can reset “{{name}}”.",
+        "title": "Reset “{{name}}”?"
       },
       "settingsPanel": {
         "about": "About",
@@ -438,6 +466,9 @@
     }
   },
   "components": {
+    "chatInput": {
+      "more_actions": "More actions"
+    },
     "confirmDialog": {
       "cancel": "Cancel"
     }
@@ -447,6 +478,9 @@
     "mcp_servers": "MCP Servers"
   },
   "pages": {
+    "chatSidebar": {
+      "needs_your_answer": "Needs your answer"
+    },
     "connectionsPage": {
       "not_verified_help": "The Kiro CLI holds the {{provider}} token, so {{productName}} can't check it. If an agent can use {{provider}}, it works. If not, authorize it."
     },

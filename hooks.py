@@ -849,8 +849,11 @@ class MochiRuntime:
             return
         # The window has closed (terminal event, grace expiry, or the ceiling
         # aging out a wedged flag). Clear the flag so state stays honest, then
-        # deliver any backlog (a no-op when empty).
-        self._chat_turn_active = False
+        # deliver any backlog (a no-op when empty). A turn whose end was never
+        # told also ends for the pet and its thinking time.
+        if self._chat_turn_active:
+            self._chat_turn_active = False
+            self.state_manager.apply_event("task_complete", now_ms)
         self._flush_deferred_chat_pushes()
 
     def _flush_deferred_chat_pushes(self) -> None:
@@ -908,12 +911,11 @@ class MochiRuntime:
         which scanned the recent transcript the same way. Empty word sets
         never fuzzy-match (an emoji-only push cannot swallow a later one).
 
-        The accepted push is broadcast as `mochi:chat-push`; the panel appends
-        it to the transcript it renders. Divergence from the original, which
-        persisted pushes in its own chat store: the migrated transcript is
-        backed by the core chat slot, which has no append-without-a-turn API,
-        so a push lives until the panel reloads. The durable record is the
-        activity-log entry written by `notify_user`.
+        The accepted push is broadcast as `mochi:chat-push`; the panel shows it
+        above the chat, and reads the last ones (`recent_chat_pushes`) when it
+        opens. The chat itself is the person's core chat, to which an app cannot
+        add a line without a turn. The durable record is the activity-log entry
+        written by `notify_user`.
         """
         content = action.get("chatMessage") or action.get("summary")
         if not isinstance(content, str) or not content:
@@ -936,12 +938,28 @@ class MochiRuntime:
             overlap = len(words & prior_words)
             if overlap / max(len(words), len(prior_words)) > 0.8:
                 return
+        # The time also names the message, so no two share one.
+        if self._recent_chat_pushes:
+            now = max(now, self._recent_chat_pushes[-1][1] + 1)
         self._recent_chat_pushes.append((content, now))
         while len(self._recent_chat_pushes) > self._CHAT_PUSH_SCAN_DEPTH:
             self._recent_chat_pushes.popleft()
         # Redact at the sink too: notify_user pre-scrubs, but other callers must
         # not be able to route un-redacted chat content to the browser.
         self.publish("mochi:chat-push", redact_tree({"content": content, "timestamp": now}))
+
+    def recent_chat_pushes(self) -> list[dict[str, Any]]:
+        """The last accepted pushes, oldest first, for a panel that was closed
+        when they came. In memory, so they end with the gateway."""
+        return [
+            redact_tree({"content": content, "timestamp": at})
+            for content, at in self._recent_chat_pushes
+        ]
+
+    def forget_chat_pushes(self) -> None:
+        """A reset keeps nothing Mochi said, held back or shown."""
+        self._recent_chat_pushes.clear()
+        self._deferred_chat_pushes.clear()
 
     @staticmethod
     def _normalized_words(text: str) -> set[str]:

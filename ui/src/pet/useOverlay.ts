@@ -3,9 +3,10 @@
  * copy has the pet. Hiding it is this page's: the copies stay, and draw nothing.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ChatState } from '../chatState'
 import type { DesktopWindowBridge } from '../desktop/types'
 import type { Point } from './geometry'
-import { reportPresence } from './petApi'
+import { reportPresence, reportTurn } from './petApi'
 
 export const PANEL = 'panel'
 /** The shortcut that hides Mochi's windows and brings them back. */
@@ -22,7 +23,10 @@ export function useActive(bridge: DesktopWindowBridge): { active: boolean; arriv
   return state
 }
 
-export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggle: () => void } {
+/** The shortcut that opens the chat, or closes it. */
+export const CHAT_SHORTCUT = 'toggle-window'
+
+export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggle: () => void; toggleChat: () => void } {
   const [hidden, setHidden] = useState(false)
   const now = useRef(hidden)
   now.current = hidden
@@ -41,22 +45,70 @@ export function useHidden(bridge: DesktopWindowBridge): { hidden: boolean; toggl
     bridge.broadcast?.({ petHidden: next, reopenPanel: reopenPanel.current })
   }, [bridge])
 
+  const toggleChat = useCallback(() => {
+    if (panelOpen.current) bridge.close(PANEL)
+    else bridge.open(PANEL)
+  }, [bridge])
+
   useEffect(() => {
+    // A display that was plugged in gets a copy which has not heard that the pet is
+    // hidden. The first word about the pet's place says that this one can be answered.
+    let asked = false
     const offs = [
-      bridge.onShortcut((id) => { if (id === HIDE_SHORTCUT) toggle() }),
+      bridge.onActive?.(() => {
+        if (!asked) bridge.broadcast?.({ petAsksHidden: true })
+        asked = true
+      }),
+      bridge.onShortcut((id) => {
+        if (id === HIDE_SHORTCUT) toggle()
+        else if (id === CHAT_SHORTCUT) toggleChat()
+      }),
       bridge.onWindowChange?.((id, open) => { if (id === PANEL) panelOpen.current = open }),
       // Another copy did it. This one may have the pet when it is to come back.
       bridge.onMessage?.((_from, message) => {
-        const said = message as { petHidden?: unknown; reopenPanel?: unknown } | null
+        const said = message as { petHidden?: unknown; reopenPanel?: unknown; petAsksHidden?: unknown } | null
+        if (said?.petAsksHidden === true && now.current) {
+          bridge.broadcast?.({ petHidden: true, reopenPanel: reopenPanel.current })
+        }
         if (typeof said?.petHidden !== 'boolean') return
         reopenPanel.current = said.reopenPanel === true
         setHidden(said.petHidden)
       }),
     ]
     return () => { for (const off of offs) off?.() }
-  }, [bridge, toggle])
+  }, [bridge, toggle, toggleChat])
 
-  return { hidden, toggle }
+  return { hidden, toggle, toggleChat }
+}
+
+/**
+ * Tell the backend when a turn of the chat starts and ends: during one it holds back
+ * what Mochi would say on its own. One copy speaks for all, also while the pet is
+ * hidden. A copy that gets the pet in the middle of a turn says it once more, and one
+ * that gets it after a turn whose end nobody told says the end.
+ */
+export function useTurnReport(bridge: DesktopWindowBridge, speaks: boolean, chat: ChatState): void {
+  // A wait is a part of the turn.
+  const open = chat === 'running' || chat === 'approval' || chat === 'question'
+  const waits = open && chat !== 'running'
+  const now = useRef(chat)
+  now.current = chat
+  /** The last word of any copy: a turn is open. */
+  const toldOpen = useRef(false)
+  useEffect(() => bridge.onMessage?.((_from, message) => {
+    const said = (message as { petTurnOpen?: unknown } | null)?.petTurnOpen
+    if (typeof said === 'boolean') toldOpen.current = said
+  }), [bridge])
+
+  useEffect(() => {
+    if (!speaks || (!open && !toldOpen.current)) return
+    reportTurn(open ? 'user_input' : now.current === 'error' ? 'error' : 'task_complete')
+    toldOpen.current = open
+    bridge.broadcast?.({ petTurnOpen: open })
+  }, [bridge, speaks, open])
+
+  // What it waits for came from a tool, so it no longer thinks.
+  useEffect(() => { if (speaks && waits) reportTurn('tool_call') }, [speaks, waits])
 }
 
 const PRESENCE_MS = 30_000

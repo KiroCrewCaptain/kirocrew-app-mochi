@@ -59,6 +59,7 @@ LEVEL0_EXPORTS = {
         "useNavBadge",
         "useChatLauncher",
         "AppApiProvider",
+        "ChatPanel",
         "useImeGuard",
         "useLanguageGeneration",
         "activeLocale",
@@ -243,7 +244,7 @@ def test_the_page_entry_is_committed() -> None:
 
 def test_the_window_entries_are_committed() -> None:
     """The windows already built here, which no manifest block opens yet."""
-    assert {path.name for path in DIST.glob("*.mjs")} == {"index.mjs", "avatar.mjs", "settings.mjs", "pet.mjs"}
+    assert {path.name for path in DIST.glob("*.mjs")} == {"index.mjs", "avatar.mjs", "settings.mjs", "pet.mjs", "panel.mjs"}
 
 
 def test_the_bundled_packages_have_their_notices() -> None:

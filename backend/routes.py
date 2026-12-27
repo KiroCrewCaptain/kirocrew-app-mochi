@@ -599,6 +599,18 @@ async def _handle_activity_get(request: web.Request) -> web.Response:
     return web.json_response({"entries": entries})
 
 
+async def _handle_chat_pushes(request: web.Request) -> web.Response:
+    """GET /api/apps/mochi/chat-pushes: the last messages Mochi wrote for the chat.
+
+    ``mochi:chat-push`` reaches only a chat window that is open. The owner's alone:
+    a briefing has their mail and plans in it.
+    """
+    denied = await _owner_denied(request, "mochi.chat_pushes")
+    if denied is not None:
+        return denied
+    return web.json_response({"messages": _rt().recent_chat_pushes()})
+
+
 @_require_enabled
 async def _handle_settings_get(request: web.Request) -> web.Response:
 
@@ -1070,9 +1082,10 @@ def register_routes(ctx: Any) -> list[Route]:
         # CSRF check, cookie attached, and a configured MCP server gets executed.
         # A side-effecting endpoint has to be an unsafe method to inherit that gate.
         Route("POST", "/mcp-tools/{name}", _route(_require_enabled(_handle_mcp_tools_probe))),
-        # This app's own, for its Settings window.
+        # This app's own, for its windows.
         Route("GET", "/mcp-servers", _route(_require_enabled(_handle_mcp_servers))),
         Route("GET", "/models", _route(_require_enabled(_handle_models))),
+        Route("GET", "/chat-pushes", _route(_require_enabled(_handle_chat_pushes))),
     ]
 
 
@@ -1444,6 +1457,7 @@ async def _handle_reset(request: web.Request) -> web.Response:
             removed.append(STATS_FILE_NAME)
     except Exception:  # pragma: no cover - defensive
         logger.warning("mochi: reset could not reload stats")
+    rt.forget_chat_pushes()
     # A reset restores the default pack, so the persona follows it back.
     rt.soul.set_appearance(defaults.get("activeAppearance"))
     _rt()._broadcast("mochi:color-map-changed", defaults)
