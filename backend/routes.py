@@ -838,6 +838,36 @@ async def _handle_mcp_tools_probe(request: web.Request) -> web.Response:
     )
 
 
+async def _handle_mcp_servers(request: web.Request) -> web.Response:
+    """GET /api/apps/mochi/mcp-servers: the names of the person's MCP servers.
+
+    The Settings window's list. A page of this app cannot call ``GET /api/mcp``, so
+    the names come from ``ctx.mcp_inventory``, behind the same owner gate.
+    """
+    denied = await _owner_denied(request, "mochi.mcp_servers")
+    if denied is not None:
+        return denied
+    inventory = _host.mcp_inventory(_request_ctx.get())
+    listed = await inventory.servers() if inventory is not None else None
+    if listed is None or listed.refused:
+        return web.json_response(
+            {"error": "the MCP servers could not be read", "code": "mcp_inventory_refused"},
+            status=403 if listed is None else 503,
+        )
+    return web.json_response({"servers": [{"name": server.name} for server in listed.servers]})
+
+
+async def _handle_models(request: web.Request) -> web.Response:
+    """GET /api/apps/mochi/models: the models the dashboard's picker offers."""
+    model_list = getattr(_request_ctx.get(), "model_list", None)
+    if model_list is None:
+        return web.json_response(
+            {"error": "this Kiro Crew does not list its models", "code": "models_unavailable"},
+            status=503,
+        )
+    return await model_list(request)
+
+
 #: Content types for the file kinds a pack may hold. Keys must stay in step with
 #: ``appearance_store._ALLOWED_SUFFIXES`` — that is what may be IN a pack, this
 #: is how it is served back. A hardcoded image/png here mislabelled every
@@ -986,8 +1016,8 @@ async def _handle_petdex_import(request: web.Request) -> web.Response:
 def register_routes(ctx: Any) -> list[Route]:
     """The routes the gateway's ``RouteRegistry`` serves under ``/api/apps/mochi``.
 
-    The built-in's table, method for method and in the same order
-    (``tests/test_routes_table.py``). The registry serves them only while the app
+    The built-in's table, method for method and in the same order, then this app's
+    own (``tests/test_routes_table.py``). The registry serves them only while the app
     is enabled; each handler keeps the built-in's own enabled check and its 503
     while the lifecycle hook has not built the runtime.
     """
@@ -1040,6 +1070,9 @@ def register_routes(ctx: Any) -> list[Route]:
         # CSRF check, cookie attached, and a configured MCP server gets executed.
         # A side-effecting endpoint has to be an unsafe method to inherit that gate.
         Route("POST", "/mcp-tools/{name}", _route(_require_enabled(_handle_mcp_tools_probe))),
+        # This app's own, for its Settings window.
+        Route("GET", "/mcp-servers", _route(_require_enabled(_handle_mcp_servers))),
+        Route("GET", "/models", _route(_require_enabled(_handle_models))),
     ]
 
 

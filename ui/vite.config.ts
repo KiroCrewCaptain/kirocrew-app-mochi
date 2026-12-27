@@ -21,6 +21,7 @@ export const HOST_MODULES = [
 export const ENTRIES = {
   index: 'src/entries/index.tsx',
   avatar: 'src/entries/avatar.tsx',
+  settings: 'src/entries/settings.tsx',
 }
 
 export default defineConfig({

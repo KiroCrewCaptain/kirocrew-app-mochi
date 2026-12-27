@@ -1,4 +1,5 @@
-import { A as probeEnabled, C as getPetState, D as getStats, E as getSettings, F as setTransport, N as updateWatchlist, O as getWatchlist, S as getMochiVersion, T as getPlan, _ as i18nT, a as watchKindLabel, b as enableMochi, g as currentLocale, h as fmtPercent, i as stateLabel, j as unpinFile, k as markPinnedSeen, n as moodLabel, o as watchStatusLabel, p as fmtDateFields, t as activityTypeLabel, w as getPinned, x as getActivity, y as TERMINAL_STATUSES } from "./chunks/i18nKeys-Bt_JMapc.mjs";
+import { A as getStats, D as getPinned, E as getPetState, I as updateWatchlist, M as markPinnedSeen, N as probeEnabled, O as getPlan, P as unpinFile, R as setTransport, _ as i18nT, a as watchKindLabel, b as enableMochi, h as fmtPercent, i as stateLabel, j as getWatchlist, k as getSettings, n as moodLabel, o as watchStatusLabel, p as fmtDateFields, t as activityTypeLabel, w as getMochiVersion, x as getActivity, y as TERMINAL_STATUSES } from "./chunks/i18nKeys-BZupEelE.mjs";
+import { a as formatDate, c as shouldShowStat, i as formatCompanionTime, o as formatThinkingTime, r as PRODUCT_NAME, s as getTopMoods } from "./chunks/config-FTNgzLmg.mjs";
 import { fmtDate, fmtNumber, useAppApi, useLanguageGeneration } from "@kirocrew/app-sdk";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -155,90 +156,6 @@ function statusTone(status) {
 	if (["failed", "error"].includes(status)) return "err";
 	return "warn";
 }
-// src/shared/statsFormatters.ts
-/**
-* The active UI locale as a BCP-47 tag.
-*
-* Read at call time rather than passed in: these helpers used to take a `lang`
-* argument threaded down from a component, which existed only to feed a
-* `lang === 'zh' ? … : …` ternary — so every duration and date in this file knew
-* exactly two languages and silently fell back to English for the other eight.
-*/
-function locale() {
-	return currentLocale();
-}
-/**
-* A count with its unit, localized.
-*
-* `Intl` rather than catalog keys on purpose: unit names, their placement, and
-* whether a space precedes them are locale data, not copy. Hard-coding one
-* language's unit against English gets those two right and the other eight
-* wrong, and
-* adding `unit_second`-style keys per locale would re-derive, by hand, a table
-* the platform already ships.
-*/
-function unit(value, name) {
-	return new Intl.NumberFormat(locale(), {
-		style: "unit",
-		unit: name,
-		unitDisplay: "narrow"
-	}).format(value);
-}
-/** Format thinking time as a human-readable string (floor-rounded) */
-function formatThinkingTime(seconds) {
-	let time;
-	if (seconds < 60) time = unit(seconds, "second");
-	else if (seconds < 3600) time = unit(Math.floor(seconds / 60), "minute");
-	else {
-		const hours = Math.floor(seconds / 3600);
-		const mins = Math.floor(seconds % 3600 / 60);
-		time = mins > 0 ? `${unit(hours, "hour")} ${unit(mins, "minute")}` : unit(hours, "hour");
-	}
-	return i18nT("apps.mochi.stats.thinking_time", { time });
-}
-/** Get top N moods sorted by count with percentages */
-function getTopMoods(moods, limit = 3) {
-	const entries = Object.entries(moods).filter(([, c]) => c > 0);
-	if (entries.length === 0) return [];
-	const total = entries.reduce((sum, [, c]) => sum + c, 0);
-	return entries.sort((a, b) => b[1] - a[1]).slice(0, limit).map(([mood, count]) => ({
-		mood,
-		count,
-		percent: Math.round(count / total * 100)
-	}));
-}
-/** Format companionSeconds as a human-readable duration */
-function formatCompanionTime(seconds) {
-	if (seconds < 3600) return unit(Math.max(1, Math.floor(seconds / 60)), "minute");
-	const hours = Math.floor(seconds / 3600);
-	const mins = Math.floor(seconds % 3600 / 60);
-	if (mins === 0) return unit(hours, "hour");
-	return `${unit(hours, "hour")} ${unit(mins, "minute")}`;
-}
-/** Check if a stat value should be displayed (non-zero, non-empty) */
-function shouldShowStat(value) {
-	if (typeof value === "number") return value > 0;
-	return value !== "";
-}
-/** Format a YYYY-MM-DD date string for display (localized) */
-function formatDate(dateStr) {
-	if (!dateStr) return "";
-	const parts = dateStr.split("-");
-	if (parts.length !== 3) return dateStr;
-	const [year, month, day] = parts.map((p) => parseInt(p, 10));
-	if ([
-		year,
-		month,
-		day
-	].some(Number.isNaN)) return dateStr;
-	return new Intl.DateTimeFormat(locale(), {
-		month: "numeric",
-		day: "numeric"
-	}).format(new Date(year, month - 1, day));
-}
-// src/shared/config.ts
-/** The pet's product/brand name. Not translatable; mirrors backend soul_loader.DEFAULT_PET_NAME. */
-var PRODUCT_NAME = "Mochi";
 // src/host/NativeSelect.tsx
 /**
 * The fallback for `Select` on a host that does not export one: a plain native
