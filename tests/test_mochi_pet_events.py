@@ -459,6 +459,48 @@ class TestChatPushConversationGate:
             assert runtime._chat_turn_active is False
 
     @pytest.mark.asyncio
+    async def test_a_turn_whose_end_was_not_told_ends_for_the_pet_too(self, tmp_path, monkeypatch):
+        """The desktop app closed in the middle of a turn: the pet does not think on, and
+        the time until the app is opened again is not counted as thinking."""
+        async with _live_runtime(tmp_path) as runtime:
+            clock = {"now": 3_000_000}
+            monkeypatch.setattr(hooks, "_now_ms", lambda: clock["now"])
+            monkeypatch.setattr(routes, "_now", lambda: clock["now"])
+            await routes._handle_pet_event(_post({"event": "user_input"}))
+            assert runtime.state_manager.current == "thinking"
+            clock["now"] += runtime._CHAT_TURN_MAX_MS
+            runtime._drain_deferred_chat_pushes(clock["now"])
+            assert runtime.state_manager.current == "idle"
+            thought = runtime.stats.get_stats()["thinkingSeconds"]
+            assert thought == runtime._CHAT_TURN_MAX_MS // 1000
+            clock["now"] += 86_400_000
+            await routes._handle_pet_event(_post({"event": "task_complete"}))
+            assert runtime.stats.get_stats()["thinkingSeconds"] == thought
+
+    @pytest.mark.asyncio
+    async def test_the_windows_turn_reports_hold_and_release(self, tmp_path, monkeypatch):
+        """The events the pet's window sends, a second start after a change of display
+        included, through the route."""
+        async with _live_runtime(tmp_path) as runtime:
+            seen: list[tuple[str, dict]] = []
+            runtime.publish = lambda ch, data: seen.append((ch, data))  # type: ignore[assignment]
+            clock = {"now": 3_000_000}
+            monkeypatch.setattr(hooks, "_now_ms", lambda: clock["now"])
+            monkeypatch.setattr(routes, "_now", lambda: clock["now"])
+            await routes._handle_pet_event(_post({"event": "user_input"}))
+            for event in ("tool_call", "user_input"):
+                clock["now"] += 60_000
+                await routes._handle_pet_event(_post({"event": event}))
+                runtime.notify_user({"summary": f"News after {event}", "pushToChat": True})
+                runtime._drain_deferred_chat_pushes(clock["now"])
+                assert self._pushes(seen) == []
+            await routes._handle_pet_event(_post({"event": "task_complete"}))
+            assert [p["content"] for p in self._pushes(seen)] == [
+                "News after tool_call",
+                "News after user_input",
+            ]
+
+    @pytest.mark.asyncio
     async def test_stranded_push_after_terminal_drains_within_bound(self, tmp_path, monkeypatch):
         """Blocker 2: a non-critical push that lands AFTER the terminal flush but
         inside the grace window is buffered with nothing left to release it. The

@@ -131,6 +131,7 @@ describe('the title bar', () => {
     await mount()
     const chat = (now: Parameters<typeof stubChatActivity>[0]) => act(async () => stubChatActivity(now))
     await chat('running')
+    await publish('pet:state-change', { args: ['thinking'] })
     expect(bar()).toBe('Mochi · Working')
     await chat('approval')
     expect(bar()).toBe('Mochi · Approval Pending')

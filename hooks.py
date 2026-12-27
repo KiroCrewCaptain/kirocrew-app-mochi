@@ -849,8 +849,11 @@ class MochiRuntime:
             return
         # The window has closed (terminal event, grace expiry, or the ceiling
         # aging out a wedged flag). Clear the flag so state stays honest, then
-        # deliver any backlog (a no-op when empty).
-        self._chat_turn_active = False
+        # deliver any backlog (a no-op when empty). A turn whose end was never
+        # told also ends for the pet and its thinking time.
+        if self._chat_turn_active:
+            self._chat_turn_active = False
+            self.state_manager.apply_event("task_complete", now_ms)
         self._flush_deferred_chat_pushes()
 
     def _flush_deferred_chat_pushes(self) -> None:

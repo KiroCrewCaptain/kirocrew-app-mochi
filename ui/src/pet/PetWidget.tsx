@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppEvents } from '@kirocrew/app-sdk'
 import type { AnimationSource } from '../animationResolver'
-import { useChatState } from '../chatState'
+import type { ChatState } from '../chatState'
 import type { DesktopWindowBox, DesktopWindowBridge } from '../desktop/types'
 import { LottieRenderer } from '../host/LottieRenderer'
 import { SpriteRenderer } from '../host/SpriteRenderer'
@@ -39,8 +39,9 @@ function PetArt({ source, sprite, title }: { source: AnimationSource; sprite?: S
   return <img src={source.uri} alt="" title={title} width={PET_SIZE} height={PET_SIZE} draggable={false} />
 }
 
-export function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }: {
+export function PetWidget({ bridge, chat, active, arrival, hidden, onHide, onChat }: {
   bridge: DesktopWindowBridge
+  chat: ChatState
   active: boolean
   arrival: Arrival | null
   hidden: boolean
@@ -75,7 +76,6 @@ export function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }: {
   }, [])
 
   const { name, look, reread: rereadLook } = useLook(fade)
-  const chat = useChatState()
   const { state, mood, reread: rereadState, wake } = usePetState(chat, (apply, from, to) => {
     const art = (s: typeof from) => (edge ? look.art.resolvePeek(s) : look.art.resolve(s, mood)).uri
     if (art(from) === art(to)) apply()

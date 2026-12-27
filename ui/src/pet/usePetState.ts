@@ -13,8 +13,8 @@ const MIN_SHOWN_MS = 2000
 const MOOD_MS = 3000
 export const PASSING_MOODS: ReadonlySet<string> = new Set(['happy', 'scared', 'curious'])
 
-/** A chat that waits for an answer has no face of its own: its turn does no work. */
-const CHAT_FACE: Partial<Record<ChatState, PetState>> = { running: 'working', approval: 'working', error: 'error' }
+/** While the chat waits for an answer the pet rests. */
+const CHAT_FACE: Partial<Record<ChatState, PetState>> = { running: 'working', approval: 'working', question: 'idle', error: 'error' }
 
 const firstArg = (data: unknown): string => {
   const args = (data as { args?: unknown } | null)?.args
@@ -71,6 +71,9 @@ export function usePetState(chat: ChatState, change: (apply: () => void, from: P
       // A turn wakes the pet, and it stays awake afterwards.
       endLastingMood()
       woken.current = true
+    } else if (latest.current.state !== 'offline') {
+      // The backend was told of this turn, and its own word that it ended is on the way.
+      latest.current.state = 'idle'
     }
     aim()
   }, [chatFace, aim, endLastingMood])

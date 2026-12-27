@@ -2,7 +2,7 @@
  * The chat window: the dashboard's own chat on Mochi's, under Mochi's title bar,
  * with the pinned files and the watch list beside it.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppEvents } from '@kirocrew/app-sdk'
 import { Ellipsis, LayoutDashboard, Palette, RotateCcw, Settings, Trash2, X } from 'lucide-react'
 import { getPetState } from '../api'
@@ -62,6 +62,12 @@ function usePetWords(): () => string {
     getPetState().then(({ state, mood }) => { if (alive) setPet((p) => ({ ...p, state, mood: mood || 'neutral' })) }, () => {})
     return () => { alive = false }
   }, [])
+  const chatWas = useRef(chat)
+  useEffect(() => {
+    // The backend's own word that the turn ended is on the way.
+    if (chat === 'idle' && chatWas.current !== 'idle') setPet((p) => (p.state === 'offline' ? p : { ...p, state: 'idle' }))
+    chatWas.current = chat
+  }, [chat])
   const arg = (data: unknown) => String((data as { args?: unknown[] } | null)?.args?.[0] ?? '')
   useAppEvents('pet:state-change', (data) => { if (arg(data)) setPet((p) => ({ ...p, state: arg(data) })) })
   useAppEvents('mochi:mood', (data) => setPet((p) => ({ ...p, mood: arg(data) || 'neutral' })))

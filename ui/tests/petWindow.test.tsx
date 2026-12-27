@@ -582,13 +582,17 @@ describe('what the chat does', () => {
     await chat('running')
     await tick(200)
     expect(doing()).toBe('working')
+    // The backend's own word of the same turn.
     await says('thinking')
     await tick(3000)
     expect(doing()).toBe('working')
     await chat('idle')
+    await tick(200)
+    expect(doing()).toBe('idle')
+    await says('idle')
+    await says('thinking')
     await tick(3000)
     expect(doing()).toBe('thinking')
-    expect(sent('/pet-event')).toEqual([])
   })
 
   it('does not stop a walk', async () => {
@@ -682,6 +686,95 @@ describe('what the chat does', () => {
     await bridge.hear('pet', { petWaitRead: 'question' })
     await chat('question')
     expect(answer()).toBeNull()
+  })
+})
+
+describe('the turns of the chat, for the backend', () => {
+  const events = () => sent('/pet-event').map((body) => (body as { event: string }).event)
+  const told = () => bridge.broadcast.mock.calls.map(([m]) => m as { petTurnOpen?: boolean }).filter((m) => 'petTurnOpen' in m)
+  beforeEach(() => { answers['POST /pet-event'] = {} })
+
+  it('are told when they start and when they end, never twice', async () => {
+    await mount()
+    expect(events()).toEqual([])
+    await chat('running')
+    await tick(120_000)
+    expect(events()).toEqual(['user_input'])
+    await chat('approval')
+    await chat('running')
+    expect(events()).toEqual(['user_input', 'tool_call'])
+    await chat('idle')
+    await tick(120_000)
+    expect(events()).toEqual(['user_input', 'tool_call', 'task_complete'])
+    await chat('running')
+    await chat('failed')
+    await tick(5000)
+    expect(events().slice(3)).toEqual(['user_input', 'error'])
+  })
+
+  it('are told by the copy that has the pet alone', async () => {
+    await mount()
+    await bridge.activate({ active: false })
+    await chat('running')
+    await chat('idle')
+    await chat('running')
+    expect(events()).toEqual([])
+  })
+
+  it('are told while the pet is hidden', async () => {
+    await mount()
+    await bridge.press('hide-all')
+    await chat('running')
+    await chat('idle')
+    expect(events()).toEqual(['user_input', 'task_complete'])
+  })
+
+  it('are said once more by a copy that gets the pet in the middle of one', async () => {
+    await mount()
+    await bridge.activate({ active: false })
+    await chat('running')
+    await bridge.hear('pet', { petTurnOpen: true })
+    await bridge.activate({ active: true })
+    await tick(120_000)
+    expect(events()).toEqual(['user_input'])
+    expect(told()).toEqual([{ petTurnOpen: true }])
+    await chat('idle')
+    expect(events()).toEqual(['user_input', 'task_complete'])
+  })
+
+  it('end also when the copy that told the start is gone', async () => {
+    await mount()
+    await bridge.activate({ active: false })
+    await chat('running')
+    await bridge.hear('pet', { petTurnOpen: true })
+    await chat('idle')
+    expect(events()).toEqual([])
+    await bridge.activate({ active: true })
+    expect(events()).toEqual(['task_complete'])
+  })
+
+  it('are not ended again by a copy that gets the pet later', async () => {
+    await mount()
+    await bridge.activate({ active: false })
+    await chat('running')
+    await bridge.hear('pet', { petTurnOpen: true })
+    await chat('idle')
+    await bridge.hear('pet', { petTurnOpen: false })
+    await bridge.activate({ active: true })
+    expect(events()).toEqual([])
+  })
+
+  it('reach the backend in order, also when one is slow or lost', async () => {
+    let answer = (_: unknown) => {}
+    answers['POST /pet-event'] = () => new Promise((r) => { answer = r })
+    await mount()
+    await chat('running')
+    await chat('idle')
+    expect(events()).toEqual(['user_input'])
+    answers['POST /pet-event'] = {}
+    await act(async () => answer(new Response('', { status: 503 })))
+    await tick()
+    expect(events()).toEqual(['user_input', 'task_complete'])
   })
 })
 

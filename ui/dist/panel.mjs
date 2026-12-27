@@ -1229,6 +1229,14 @@ function usePetWords() {
 			alive = false;
 		};
 	}, []);
+	const chatWas = useRef(chat);
+	useEffect(() => {
+		if (chat === "idle" && chatWas.current !== "idle") setPet((p) => p.state === "offline" ? p : {
+			...p,
+			state: "idle"
+		});
+		chatWas.current = chat;
+	}, [chat]);
 	const arg = (data) => String(data?.args?.[0] ?? "");
 	useAppEvents("pet:state-change", (data) => {
 		if (arg(data)) setPet((p) => ({

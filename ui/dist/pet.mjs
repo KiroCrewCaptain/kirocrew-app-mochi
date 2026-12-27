@@ -1,5 +1,5 @@
-import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-CCI9DqFW.mjs";
 import { a as CHAT, i as useChatState, n as MenuLine, r as MenuRow, t as Menu } from "./chunks/Menu-CXyko0JM.mjs";
+import { a as getMochiConfig, c as resolvePackDetail, f as onChange, i as colorMapOf, t as OverlayRoot } from "./chunks/WindowRoot-CCI9DqFW.mjs";
 import { n as LottieRenderer, r as AnimationResolver, t as SpriteRenderer } from "./chunks/SpriteRenderer-DUc6O-ME.mjs";
 import { P as appFetch, S as getPetState, T as getQuietUntil, c as fmtDateFields, f as i18nT, n as DEFAULT_PET_NAME, o as resolveActivePackId, r as builtinPackDetail, s as resolvePetName, t as BUILTIN_MOCHI_ID } from "./chunks/builtinPacks-B2ZUraAb.mjs";
 import { n as formatShortcut } from "./chunks/shortcut-lD9bXeqF.mjs";
@@ -112,6 +112,11 @@ var reportWalkDone = () => report("/walk-done", {});
 var reportWalked = (pixels) => {
 	if (pixels > 0) report("/walk-distance", { pixels });
 };
+var lastTurnEvent = Promise.resolve();
+/** What the chat's turn does, in the order it happened: an end must not overtake its start. */
+function reportTurn(event) {
+	lastTurnEvent = lastTurnEvent.then(() => post("/pet-event", { event })).catch(() => {});
+}
 /** The display the pet is on, which only a page on it can see. Mochi asks for it before a move. */
 function reportDisplay() {
 	const { availLeft = 0, availTop = 0, availWidth, availHeight } = window.screen;
@@ -374,6 +379,37 @@ function useHidden(bridge) {
 		toggle,
 		toggleChat
 	};
+}
+/**
+* Tell the backend when a turn of the chat starts and ends: during one it holds back
+* what Mochi would say on its own. One copy speaks for all, also while the pet is
+* hidden. A copy that gets the pet in the middle of a turn says it once more, and one
+* that gets it after a turn whose end nobody told says the end.
+*/
+function useTurnReport(bridge, speaks, chat) {
+	const open = chat === "running" || chat === "approval" || chat === "question";
+	const waits = open && chat !== "running";
+	const now = useRef(chat);
+	now.current = chat;
+	/** The last word of any copy: a turn is open. */
+	const toldOpen = useRef(false);
+	useEffect(() => bridge.onMessage?.((_from, message) => {
+		const said = message?.petTurnOpen;
+		if (typeof said === "boolean") toldOpen.current = said;
+	}), [bridge]);
+	useEffect(() => {
+		if (!speaks || !open && !toldOpen.current) return;
+		reportTurn(open ? "user_input" : now.current === "error" ? "error" : "task_complete");
+		toldOpen.current = open;
+		bridge.broadcast?.({ petTurnOpen: open });
+	}, [
+		bridge,
+		speaks,
+		open
+	]);
+	useEffect(() => {
+		if (speaks && waits) reportTurn("tool_call");
+	}, [speaks, waits]);
 }
 var PRESENCE_MS = 3e4;
 /**
@@ -655,10 +691,11 @@ var PASSING_MOODS = /* @__PURE__ */ new Set([
 	"scared",
 	"curious"
 ]);
-/** A chat that waits for an answer has no face of its own: its turn does no work. */
+/** While the chat waits for an answer the pet rests. */
 var CHAT_FACE = {
 	running: "working",
 	approval: "working",
+	question: "idle",
 	error: "error"
 };
 var firstArg = (data) => {
@@ -713,7 +750,7 @@ function usePetState(chat, change) {
 		if (chatFace) {
 			endLastingMood();
 			woken.current = true;
-		}
+		} else if (latest.current.state !== "offline") latest.current.state = "idle";
 		aim();
 	}, [
 		chatFace,
@@ -868,7 +905,7 @@ function PetArt({ source, sprite, title }) {
 		draggable: false
 	});
 }
-function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }) {
+function PetWidget({ bridge, chat, active, arrival, hidden, onHide, onChat }) {
 	const shown = active && !hidden;
 	const [pos, setPos] = useState(savedPosition);
 	const at = useRef(pos);
@@ -893,7 +930,6 @@ function PetWidget({ bridge, active, arrival, hidden, onHide, onChat }) {
 		}, FADE_MS);
 	}, []);
 	const { name, look, reread: rereadLook } = useLook(fade);
-	const chat = useChatState();
 	const { state, mood, reread: rereadState, wake } = usePetState(chat, (apply, from, to) => {
 		const art = (s) => (edge ? look.art.resolvePeek(s) : look.art.resolve(s, mood)).uri;
 		if (art(from) === art(to)) apply();
@@ -1140,9 +1176,12 @@ var PetErrorBoundary = class extends Component {
 function PetHost({ bridge }) {
 	const { active, arrival } = useActive(bridge);
 	const { hidden, toggle, toggleChat } = useHidden(bridge);
+	const chat = useChatState();
 	usePresence(active, !hidden);
+	useTurnReport(bridge, active, chat);
 	return /* @__PURE__ */ jsx(PetErrorBoundary, { children: /* @__PURE__ */ jsx(PetWidget, {
 		bridge,
+		chat,
 		active,
 		arrival,
 		hidden,

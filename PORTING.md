@@ -290,7 +290,7 @@ timings.
 | The menu: Hide, and its shortcut (`mochi-pet:hide-all`) | the page draws nothing and closes `panel`, and opens it again if it was open |
 | A double click: opens the chat panel, or closes it | `open("panel")`, `close("panel")` |
 | The presence beat every 30 seconds, from each display's copy | the same, from the copy that has the pet |
-| What Mochi's chat does, heard on the dashboard's socket and told to the backend (`POST /pet-event`) | `useChatActivity("mochi")` (level 125), read by each window itself (`chatState.ts`); nothing is sent |
+| What Mochi's chat does, heard on the dashboard's socket and told to the backend (`POST /pet-event`) | `useChatActivity("mochi")` (level 125), read by each window itself (`chatState.ts`). The copy that has the pet tells the backend when a turn starts and ends (`POST /pet-event`), also while the pet is hidden |
 | The bubble "Mochi needs your approval to continue" | the same, and "Mochi needs your answer to continue" when the chat asks the person something |
 
 The manifest's `hide-all` shortcut must name `"window": "pet"`: the page hides and
@@ -307,8 +307,8 @@ What the pet shows, the first that applies:
 1. A walk. It is never cut short; what the chat does shows when it ends.
 2. The chat. A turn or a tool that waits for approval: at work. A turn that failed:
    the error face for 3 seconds, as for an error of the backend, and only when the
-   turn was seen here, so an old failure does not show each time a window opens. A
-   question to the person has no face of its own, only the bubble.
+   turn was seen here, so an old failure does not show each time a window opens.
+   While the chat waits for the person's answer the pet rests, under the bubble.
 3. The state the backend sets: background work, its errors, asleep.
 
 A mood is drawn over the state, as before. A turn that starts ends a lasting mood
@@ -323,13 +323,25 @@ reads as idle, and the pet shows the rest.
 
 What no App Kit call gives the pet with the permissions Mochi has:
 
-- **The chat's messages.** The backend still takes `/pet-event`, but no window sends
-  it. So it does not hold back what Mochi says on its own while a turn runs, and
-  "Messages" and "Thinking" in Settings' Memories no longer grow. It also does not
-  know which tool waits, so the bubble does not name its purpose.
+- **The chat's messages.** The windows see that a turn runs, not what is said in it.
+  The bubble does not name what a tool is to be approved for.
 - **The displays.** The page sees the one it is on, so that is the one Mochi's
   `query` lists, and a move to another display by its number walks on this one.
 - **The dashboard itself**, without a chat to open it on.
+
+During a turn, a wait included, the backend holds back what Mochi would say in the chat
+on its own, unless it is urgent. A turn whose end nobody told (the desktop app closed)
+ends after ten minutes (`_CHAT_TURN_MAX_MS`), now for the pet's state and its thinking
+time too.
+
+What the numbers in Settings' Memories count from now on:
+
+- **Thinking**: from the start of each turn of the chat to its end, or to the first
+  time it waits for the person. The built-in stopped at the first tool, which no window
+  sees now. Turns that run while the desktop app is closed are not counted.
+- **Messages**, and the longest chat and chattiest day made from them: they stay where
+  they are. A turn is not a message: another job can start one, several messages can
+  go into one, and one can bring several replies. So its start is not counted as one.
 
 Differences a person can notice:
 
@@ -386,6 +398,13 @@ key. The open window follows it; opened again, it shows `mochi`.
 
 What `ChatPanel` does not give:
 
+- **Mochi's own messages in the chat** (`mochi:chat-push`: a briefing, the result of a
+  watch). The built-in's panel wrote them under the transcript until it was loaded
+  again. Nothing here shows them: the pet's bubble and Recent Activity have the short
+  text only. The gateway can write such a line to a chat to stay
+  (`POST /api/chat/slots/{slot}/note`), and holds it during a turn by itself, but an app
+  may write one only to a chat it owns, and this one is the person's. This needs a host
+  call before the switch.
 - **A link that opens a window of its own** ("Pop out to window", some file and
   picture links): the desktop app opens none for an app. Plain web links go to the
   browser.
