@@ -1,7 +1,7 @@
-import { F as updateSettings, L as appFetch, R as setTransport, _ as i18nT, d as isBuiltinPack, f as resolveActivePackId, g as currentLocale, k as getSettings, l as builtinPackDetail, u as builtinPackMetas, v as setLanguageOverride } from "./i18nKeys-BZupEelE.mjs";
-import { useAppApi, useLanguageGeneration } from "@kirocrew/app-sdk";
-import { Component, Fragment, useEffect, useState } from "react";
-import { PawPrint, X } from "lucide-react";
+import { N as appFetch, P as setTransport, T as getSettings, a as isBuiltinPack, d as currentLocale, f as i18nT, i as builtinPackMetas, j as updateSettings, o as resolveActivePackId, p as setLanguageOverride, r as builtinPackDetail } from "./builtinPacks-DJRSko--.mjs";
+import { useAppApi, useAppEvents, useLanguageGeneration } from "@kirocrew/app-sdk";
+import { Fragment, useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { jsx, jsxs } from "react/jsx-runtime";
 // src/host/injectCss.ts
 /**
@@ -33,18 +33,19 @@ function onChange(change, cb) {
 		listeners[change].delete(cb);
 	};
 }
-function emit(change) {
+/** Tell this window's listeners alone. */
+function noteChange(change) {
 	for (const cb of [...listeners[change]]) cb();
 }
 function announceChange(change) {
-	emit(change);
+	noteChange(change);
 	desktopBridge()?.broadcast?.({ changed: change });
 }
 /** Hear the other windows' changes over *bridge*. */
 function listenForChanges(bridge) {
 	return bridge.onMessage?.((_from, message) => {
 		const changed = message?.changed;
-		if (changed === "settings" || changed === "packs") emit(changed);
+		if (changed === "settings" || changed === "packs") noteChange(changed);
 	}) ?? (() => {});
 }
 var closeRequest = null;
@@ -350,7 +351,9 @@ async function getMochiConfig() {
 }
 /** The colours of *packId*: its own map, else the cat preset chosen for it. */
 async function presetsGetColorMap(packId) {
-	const config = await getSettings();
+	return colorMapOf(await getSettings(), packId);
+}
+function colorMapOf(config, packId) {
 	const maps = config.colorMaps;
 	const own = maps?.[packId] ?? maps?.["default-mochi"];
 	if (own !== void 0 && Object.keys(own).length > 0) return own;
@@ -615,12 +618,12 @@ var api = {
 	onGalleryPacksChanged
 };
 // src/desktop/window.css?inline
-var window_default = "/*\n * The document styles of Mochi's opaque windows. The desktop app hosts a window\n * in the dashboard's document, so its stylesheet and theme are already there.\n */\n.mochi-window {\n  display: flex;\n  flex-direction: column;\n  height: 100vh;\n  overflow: hidden;\n  background: var(--bg);\n  color: var(--text);\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n\n  /* Names Mochi's components use, taken from the dashboard's theme. */\n  --bg-input: var(--bg-hover);\n  --border-focus: color-mix(in srgb, var(--accent) 40%, transparent);\n  --text-muted: var(--muted);\n  --text-faint: var(--muted-strong);\n  --accent-text: var(--accent-fg);\n  --success: var(--ok);\n  --header-bg: color-mix(in srgb, var(--bg) 95%, transparent);\n  --shadow: rgba(0, 0, 0, 0.45);\n  --scrollbar: color-mix(in srgb, var(--text) 8%, transparent);\n  --scrollbar-hover: color-mix(in srgb, var(--text) 15%, transparent);\n}\n.mochi-window ::-webkit-scrollbar {\n  width: 5px;\n}\n.mochi-window ::-webkit-scrollbar-track {\n  background: transparent;\n}\n.mochi-window ::-webkit-scrollbar-thumb {\n  background: var(--scrollbar);\n  border-radius: 3px;\n}\n.mochi-window ::-webkit-scrollbar-thumb:hover {\n  background: var(--scrollbar-hover);\n}\n\n/* The window has no native frame. Its title bar stays above the dialogs a page\n   opens, so the window can be moved and closed at any time. */\n.mochi-window-bar {\n  position: relative;\n  z-index: 2000;\n  flex: none;\n  display: flex;\n  align-items: center;\n  height: 28px;\n  padding: 0 4px 0 28px;\n  background: var(--bg-elevated);\n  border-bottom: 1px solid var(--border);\n  -webkit-app-region: drag;\n}\n.mochi-window-bar > span {\n  flex: 1;\n  overflow: hidden;\n  text-align: center;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 13px;\n  font-weight: 600;\n}\n.mochi-window-bar > button {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 22px;\n  border: none;\n  border-radius: 4px;\n  background: none;\n  color: var(--text-muted);\n  cursor: pointer;\n  -webkit-app-region: no-drag;\n}\n.mochi-window-bar > button:hover {\n  background: var(--bg-input);\n  color: var(--text);\n}\n.mochi-window-body {\n  flex: 1;\n  min-height: 0;\n}\n\n@keyframes toastIn {\n  from { opacity: 0; transform: translateY(-8px); }\n  to { opacity: 1; transform: translateY(0); }\n}\n@keyframes toastOut {\n  from { opacity: 1; }\n  to { opacity: 0; }\n}\n@keyframes spin {\n  to { transform: rotate(360deg); }\n}\n";
+var window_default = "/*\n * The document styles of Mochi's windows. The desktop app hosts a window in the\n * dashboard's document, so its stylesheet and theme are already there.\n */\n.mochi-window {\n  display: flex;\n  flex-direction: column;\n  height: 100vh;\n  overflow: hidden;\n  background: var(--bg);\n}\n/* Over a whole display: nothing but the pet may be drawn. */\n.mochi-overlay {\n  position: fixed;\n  inset: 0;\n  overflow: hidden;\n  user-select: none;\n}\nbody:has(.mochi-overlay),\nbody:has(.mochi-overlay)::before {\n  background: transparent !important;\n}\n.mochi-window,\n.mochi-overlay {\n  color: var(--text);\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n\n  /* Names Mochi's components use, taken from the dashboard's theme. */\n  --bg-input: var(--bg-hover);\n  --border-focus: color-mix(in srgb, var(--accent) 40%, transparent);\n  --text-muted: var(--muted);\n  --text-faint: var(--muted-strong);\n  --accent-text: var(--accent-fg);\n  --success: var(--ok);\n  --header-bg: color-mix(in srgb, var(--bg) 95%, transparent);\n  --shadow: rgba(0, 0, 0, 0.45);\n  --scrollbar: color-mix(in srgb, var(--text) 8%, transparent);\n  --scrollbar-hover: color-mix(in srgb, var(--text) 15%, transparent);\n}\n.mochi-window ::-webkit-scrollbar {\n  width: 5px;\n}\n.mochi-window ::-webkit-scrollbar-track {\n  background: transparent;\n}\n.mochi-window ::-webkit-scrollbar-thumb {\n  background: var(--scrollbar);\n  border-radius: 3px;\n}\n.mochi-window ::-webkit-scrollbar-thumb:hover {\n  background: var(--scrollbar-hover);\n}\n\n/* The window has no native frame. Its title bar stays above the dialogs a page\n   opens, so the window can be moved and closed at any time. */\n.mochi-window-bar {\n  position: relative;\n  z-index: 2000;\n  flex: none;\n  display: flex;\n  align-items: center;\n  height: 28px;\n  padding: 0 4px 0 28px;\n  background: var(--bg-elevated);\n  border-bottom: 1px solid var(--border);\n  -webkit-app-region: drag;\n}\n.mochi-window-bar > span {\n  flex: 1;\n  overflow: hidden;\n  text-align: center;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 13px;\n  font-weight: 600;\n}\n.mochi-window-bar > button {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 22px;\n  border: none;\n  border-radius: 4px;\n  background: none;\n  color: var(--text-muted);\n  cursor: pointer;\n  -webkit-app-region: no-drag;\n}\n.mochi-window-bar > button:hover {\n  background: var(--bg-input);\n  color: var(--text);\n}\n.mochi-window-body {\n  flex: 1;\n  min-height: 0;\n}\n\n@keyframes toastIn {\n  from { opacity: 0; transform: translateY(-8px); }\n  to { opacity: 1; transform: translateY(0); }\n}\n@keyframes toastOut {\n  from { opacity: 1; }\n  to { opacity: 0; }\n}\n@keyframes spin {\n  to { transform: rotate(360deg); }\n}\n@keyframes mochiBubbleIn {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: translateY(0); }\n}\n@keyframes mochiBubbleOut {\n  from { opacity: 1; transform: translateY(0); }\n  to { opacity: 0; transform: translateY(-8px); }\n}\n";
 // src/desktop/WindowRoot.tsx
 /**
-* The root of a Mochi window the desktop app hosts: its styles, its title bar,
-* the scoped client its requests go through, and its language. Without the
-* host's bridge (a browser tab on the same path) it renders nothing.
+* The roots of the Mochi windows the desktop app hosts: styles, the scoped client
+* requests go through, the language, and for a panel its title bar. Without the
+* host's bridge (a browser tab on the same path) they render nothing.
 */
 /**
 * Follow the language set in Mochi's own settings, or the dashboard's when none
@@ -648,17 +651,16 @@ function useWindowLanguage() {
 	}, []);
 	return currentLocale();
 }
-/**
-* Children given as a function are drawn again on a language change, not mounted
-* again: what the person typed stays.
-*/
-function WindowRoot({ title, children }) {
+/** What every window does on its first draw; the bridge is `null` outside the desktop app. */
+function useDesktopWindow() {
 	const [bridge] = useState(() => {
 		injectCss("window", window_default);
 		return desktopBridge();
 	});
 	setTransport(useAppApi());
 	const language = useWindowLanguage();
+	useAppEvents("mochi:color-map-changed", () => noteChange("settings"));
+	useAppEvents("mochi:gallery-packs-changed", () => noteChange("packs"));
 	useEffect(() => {
 		if (!bridge) return;
 		const off = listenForChanges(bridge);
@@ -668,6 +670,25 @@ function WindowRoot({ title, children }) {
 			off();
 		};
 	}, [bridge]);
+	return {
+		bridge,
+		language
+	};
+}
+/** The root of the transparent window over a whole display. It has no frame of its own. */
+function OverlayRoot({ children }) {
+	const { bridge } = useDesktopWindow();
+	return bridge && /* @__PURE__ */ jsx("div", {
+		className: "mochi-overlay",
+		children: children(bridge)
+	});
+}
+/**
+* Children given as a function are drawn again on a language change, not mounted
+* again: what the person typed stays.
+*/
+function WindowRoot({ title, children }) {
+	const { bridge, language } = useDesktopWindow();
 	if (!bridge) return null;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "mochi-window",
@@ -685,85 +706,4 @@ function WindowRoot({ title, children }) {
 		})]
 	});
 }
-// src/PanelErrorBoundary.tsx
-/**
-* Catches a render error in a Mochi window, logs it, and offers to load the
-* content again in place of an empty window.
-*/
-function Fallback({ onRetry }) {
-	return /* @__PURE__ */ jsxs("div", {
-		role: "alert",
-		style: {
-			height: "100%",
-			display: "flex",
-			flexDirection: "column",
-			alignItems: "center",
-			justifyContent: "center",
-			gap: 10,
-			padding: 24,
-			textAlign: "center",
-			background: "var(--bg, #16161e)",
-			color: "var(--text, #e6e6ef)"
-		},
-		children: [
-			/* @__PURE__ */ jsx("div", {
-				style: { color: "var(--text-muted, #9a9aa8)" },
-				"aria-hidden": "true",
-				children: /* @__PURE__ */ jsx(PawPrint, { size: 22 })
-			}),
-			/* @__PURE__ */ jsx("div", {
-				style: { fontWeight: 600 },
-				children: i18nT("apps.mochi.error.panel_title")
-			}),
-			/* @__PURE__ */ jsx("div", {
-				style: {
-					fontSize: 12,
-					color: "var(--text-muted, #9a9aa8)",
-					maxWidth: 260
-				},
-				children: i18nT("apps.mochi.error.panel_body")
-			}),
-			/* @__PURE__ */ jsx("button", {
-				onClick: onRetry,
-				style: {
-					marginTop: 4,
-					background: "var(--accent, #7c6cff)",
-					color: "var(--accent-text, #fff)",
-					border: "none",
-					borderRadius: 6,
-					padding: "5px 14px",
-					fontSize: 12,
-					fontWeight: 600,
-					cursor: "pointer"
-				},
-				children: i18nT("apps.mochi.error.panel_retry")
-			})
-		]
-	});
-}
-var PanelErrorBoundary = class extends Component {
-	state = {
-		attempt: 0,
-		error: null
-	};
-	static getDerivedStateFromError(error) {
-		return { error };
-	}
-	componentDidCatch(error, info) {
-		console.error("[mochi] panel render crashed:", error, info.componentStack);
-	}
-	handleRetry = () => {
-		this.setState((s) => ({
-			attempt: s.attempt + 1,
-			error: null
-		}));
-	};
-	render() {
-		if (this.state.error) return /* @__PURE__ */ jsx(Fallback, { onRetry: this.handleRetry });
-		return /* @__PURE__ */ jsx("div", {
-			style: { display: "contents" },
-			children: this.props.children
-		}, this.state.attempt);
-	}
-};
-export { presetDisplayName as a, desktopBridge as c, BUILT_IN_CAT_PRESETS as i, onCloseRequest as l, WindowRoot as n, unreadSlots as o, api as r, announceChange as s, PanelErrorBoundary as t };
+export { getMochiConfig as a, resolvePackDetail as c, desktopBridge as d, onChange as f, colorMapOf as i, unreadSlots as l, WindowRoot as n, BUILT_IN_CAT_PRESETS as o, onCloseRequest as p, api as r, presetDisplayName as s, OverlayRoot as t, announceChange as u };

@@ -122,6 +122,14 @@
         "switch_note": "切换同时会换外观和聊天记录 —— 每个实例各有一份。选中的实例消失时会自动退回本机。",
         "this_computer": "本机"
       },
+      "menu": {
+        "dashboard": "{{productName}} Dashboard",
+        "gallery": "外观画廊",
+        "hide": "隐藏",
+        "quiet_1h": "安静 1 小时",
+        "quiet_resume": "恢复通知（安静到 {{time}}）",
+        "settings": "设置"
+      },
       "mochiPage": {
         "add_failed": "添加失败——你的输入还在，请重试。",
         "add_something_above_or_ask_mochi_to_keep_an_eye": "在上方添加内容，或让 Mochi 帮你留意某个页面",
@@ -183,6 +191,10 @@
         "happy": "开心",
         "scared": "害怕",
         "sleepy": "困困"
+      },
+      "petWidget": {
+        "dismiss_bubble": "关闭消息",
+        "open_chat": "打开与 {{name}} 的聊天"
       },
       "petdex": {
         "by_name": "按名称或链接",

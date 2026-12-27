@@ -62,6 +62,8 @@ declare module '@kirocrew/app-sdk' {
   export type DateOptions = Omit<Intl.DateTimeFormatOptions, 'localeMatcher'>
 
   export function useAppApi(): AppApi
+  /** What this app's backend published. A host below level 124 never calls it. */
+  export function useAppEvents(event: string, callback: (data: unknown) => void): void
   export function useChatLauncher(): { openChat: (opts?: ChatLaunchOptions) => void }
   export function useImeGuard(): ImeGuard
   export function useLanguageGeneration(): number

@@ -1,0 +1,100 @@
+/** What the pet says: one bubble, above it or below, that a click puts away. */
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { DesktopWindowBox } from '../desktop/types'
+import { i18nT } from '../host/i18n'
+import { PET_SIZE, type Point } from './geometry'
+
+const FADE_MS = 300
+const SHOWN_MS = 6000
+
+export interface Bubble { text: string; fading: boolean }
+
+export function useBubble() {
+  const [bubble, setBubble] = useState<Bubble | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const dismiss = useCallback(() => {
+    clearTimeout(timer.current)
+    setBubble((b) => b && { ...b, fading: true })
+    timer.current = setTimeout(() => setBubble(null), FADE_MS)
+  }, [])
+
+  /** A *sticky* one stays until it is clicked. */
+  const say = useCallback((text: string, sticky = false) => {
+    clearTimeout(timer.current)
+    setBubble({ text, fading: false })
+    if (!sticky) timer.current = setTimeout(dismiss, SHOWN_MS)
+  }, [dismiss])
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+  return { bubble, say, dismiss }
+}
+
+const MAX_WIDTH = 240
+/** Kept free at the sides of the display. */
+const MARGIN = 12
+const TAIL = 8
+/** The tail stays off the rounded corners. */
+const TAIL_INSET = 20
+
+// The same on every theme: it floats over the person's desktop, not the dashboard.
+const COLORS = { background: 'rgba(33,29,37,0.95)', text: '#f2f1f4', shadow: 'rgba(0,0,0,0.45)' }
+
+/** *pet* is where the pet is drawn. *onBox* hears the box the bubble takes. */
+export function PetBubble({ bubble, pet, onDismiss, onBox }: {
+  bubble: Bubble
+  pet: Point
+  onDismiss: () => void
+  onBox: (box: DesktopWindowBox | null) => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: MAX_WIDTH, height: 60 })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el?.offsetHeight) setSize({ width: el.offsetWidth, height: el.offsetHeight })
+  }, [bubble.text])
+
+  const { width, height } = size
+  const center = pet.x + PET_SIZE / 2
+  const above = pet.y > height + MARGIN + 20
+  const left = Math.max(MARGIN, Math.min(window.innerWidth - width - MARGIN, center - width / 2))
+  const top = above
+    ? Math.max(MARGIN, pet.y - height - 14)
+    : Math.min(window.innerHeight - height - MARGIN, pet.y + PET_SIZE + 6)
+  const tailLeft = Math.max(TAIL_INSET, Math.min(width - TAIL_INSET, center - left)) - 6
+
+  useEffect(() => onBox({ x: left, y: top, width, height }), [left, top, width, height, onBox])
+  useEffect(() => () => onBox(null), [onBox])
+
+  const tail = (
+    <div style={{ position: 'relative', height: TAIL }}>
+      <div style={{
+        position: 'absolute', left: tailLeft, width: 0, height: 0,
+        borderLeft: '6px solid transparent', borderRight: '6px solid transparent',
+        [above ? 'borderTop' : 'borderBottom']: `${TAIL}px solid ${COLORS.background}`,
+      }} />
+    </div>
+  )
+  return (
+    <div
+      ref={ref}
+      role="button"
+      tabIndex={0}
+      aria-label={i18nT('apps.mochi.petWidget.dismiss_bubble')}
+      onClick={onDismiss}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDismiss() } }}
+      style={{
+        position: 'absolute', left, top, maxWidth: MAX_WIDTH, width: 'max-content', zIndex: 10, cursor: 'pointer',
+        animation: bubble.fading ? 'mochiBubbleOut 0.3s ease-in forwards' : 'mochiBubbleIn 0.3s ease-out',
+      }}
+    >
+      {!above && tail}
+      <div style={{
+        background: COLORS.background, borderRadius: 14, padding: '10px 14px',
+        color: COLORS.text, font: '13px/1.5 -apple-system, BlinkMacSystemFont, sans-serif',
+        wordBreak: 'break-word', boxShadow: `0 4px 16px ${COLORS.shadow}`,
+      }}>{bubble.text}</div>
+      {above && tail}
+    </div>
+  )
+}

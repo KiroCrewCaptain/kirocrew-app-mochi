@@ -24,12 +24,13 @@ export function onChange(change: Change, cb: () => void): () => void {
   return () => { listeners[change].delete(cb) }
 }
 
-function emit(change: Change): void {
+/** Tell this window's listeners alone. */
+export function noteChange(change: Change): void {
   for (const cb of [...listeners[change]]) cb()
 }
 
 export function announceChange(change: Change): void {
-  emit(change)
+  noteChange(change)
   desktopBridge()?.broadcast?.({ changed: change })
 }
 
@@ -37,7 +38,7 @@ export function announceChange(change: Change): void {
 export function listenForChanges(bridge: DesktopWindowBridge): () => void {
   return bridge.onMessage?.((_from, message) => {
     const changed = (message as { changed?: unknown } | null)?.changed
-    if (changed === 'settings' || changed === 'packs') emit(changed)
+    if (changed === 'settings' || changed === 'packs') noteChange(changed)
   }) ?? (() => {})
 }
 

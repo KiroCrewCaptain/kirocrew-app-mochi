@@ -122,6 +122,14 @@
         "switch_note": "Beim Wechseln wechseln auch Erscheinungsbild und Chat-Verlauf — jede Instanz behält ihr eigenes. Eine gespeicherte Instanz, die verschwindet, fällt auf diesen Computer zurück.",
         "this_computer": "Dieser Computer"
       },
+      "menu": {
+        "dashboard": "{{productName}}-Dashboard",
+        "gallery": "Erscheinungsbild-Galerie",
+        "hide": "Ausblenden",
+        "quiet_1h": "1 Stunde Ruhe",
+        "quiet_resume": "Benachrichtigungen fortsetzen (still bis {{time}})",
+        "settings": "Einstellungen"
+      },
       "mochiPage": {
         "add_failed": "Konnte nicht hinzugefügt werden — deine Eingabe ist noch da, versuch es nochmal.",
         "add_something_above_or_ask_mochi_to_keep_an_eye": "Füge oben etwas hinzu oder bitte Mochi, eine Seite im Auge zu behalten",
@@ -183,6 +191,10 @@
         "happy": "Glücklich",
         "scared": "Verängstigt",
         "sleepy": "Schläfrig"
+      },
+      "petWidget": {
+        "dismiss_bubble": "Nachricht schließen",
+        "open_chat": "Chat mit {{name}} öffnen"
       },
       "petdex": {
         "by_name": "Nach Name oder Link",

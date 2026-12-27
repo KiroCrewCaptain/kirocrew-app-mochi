@@ -122,6 +122,14 @@
         "switch_note": "Örnek değiştirmek görünümü ve sohbet geçmişini de değiştirir — her örnek kendininkini tutar. Kaydedilen örnek ortadan kalkarsa bu bilgisayara dönülür.",
         "this_computer": "Bu bilgisayar"
       },
+      "menu": {
+        "dashboard": "{{productName}} Panosu",
+        "gallery": "Görünüm galerisi",
+        "hide": "Gizle",
+        "quiet_1h": "1 saat sessiz kal",
+        "quiet_resume": "Bildirimleri sürdür ({{time}} saatine kadar sessiz)",
+        "settings": "Ayarlar"
+      },
       "mochiPage": {
         "add_failed": "Bu eklenemedi. Yazdıklarınız duruyor, yeniden deneyin.",
         "add_something_above_or_ask_mochi_to_keep_an_eye": "Yukarıdan bir şey ekleyin veya Mochi'den bir sayfaya göz kulak olmasını isteyin",
@@ -183,6 +191,10 @@
         "happy": "Mutlu",
         "scared": "Korkmuş",
         "sleepy": "Uykulu"
+      },
+      "petWidget": {
+        "dismiss_bubble": "Mesajı kapat",
+        "open_chat": "{{name}} ile sohbeti aç"
       },
       "petdex": {
         "by_name": "Ada veya bağlantıya göre",

@@ -1,4 +1,4 @@
-/** The gateway and the desktop app as the Settings window meets them. */
+/** The gateway and the desktop app as the Settings window and the pet meet them. */
 import { act, fireEvent, screen } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { DesktopGateways, DesktopShortcut } from '../src/desktop/types'
@@ -30,6 +30,8 @@ type Answer = unknown | Response | Error | Promise<unknown>
 export const answers: Record<string, Answer | (() => Answer)> = {}
 export const saves: Record<string, unknown>[] = []
 export const probes: string[] = []
+/** Every write, as `/path` and its body. */
+export const posts: [string, unknown][] = []
 
 /** The calls that change something, in the order they were made. */
 export const order: string[] = []
@@ -40,6 +42,7 @@ async function gateway(url: string, init?: RequestInit): Promise<Response> {
   if (!url.startsWith(`${API}/`)) throw new Error(`Mochi's page may not ask for ${url}`)
   const path = url.slice(API.length)
   const method = init?.method ?? 'GET'
+  if (method === 'POST' && init?.body) posts.push([path, JSON.parse(String(init.body))])
   if (method === 'POST' && path === '/settings') {
     saves.push(JSON.parse(String(init?.body)))
     order.push('save')
@@ -98,6 +101,7 @@ export function installHost() {
   for (const key of Object.keys(answers)) delete answers[key]
   saves.length = 0
   probes.length = 0
+  posts.length = 0
   order.length = 0
   Object.assign(answers, {
     'GET /settings': STORED, 'POST /settings': {}, 'GET /stats': STATS, 'GET /models': [], 'GET /mcp-servers': { servers: [] },

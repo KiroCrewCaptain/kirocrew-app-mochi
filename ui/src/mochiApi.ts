@@ -43,7 +43,10 @@ export async function getMochiConfig(): Promise<MochiSettings | undefined> {
 
 /** The colours of *packId*: its own map, else the cat preset chosen for it. */
 async function presetsGetColorMap(packId: string): Promise<ColorMap | undefined> {
-  const config = await getSettings()
+  return colorMapOf(await getSettings(), packId)
+}
+
+export function colorMapOf(config: MochiSettings, packId: string): ColorMap | undefined {
   const maps = config.colorMaps as Record<string, ColorMap> | undefined
   const own = maps?.[packId] ?? maps?.[BUILTIN_MOCHI_ID]
   if (own !== undefined && Object.keys(own).length > 0) return own

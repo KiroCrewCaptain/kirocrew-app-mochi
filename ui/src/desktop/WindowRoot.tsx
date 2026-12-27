@@ -1,16 +1,17 @@
 /**
- * The root of a Mochi window the desktop app hosts: its styles, its title bar,
- * the scoped client its requests go through, and its language. Without the
- * host's bridge (a browser tab on the same path) it renders nothing.
+ * The roots of the Mochi windows the desktop app hosts: styles, the scoped client
+ * requests go through, the language, and for a panel its title bar. Without the
+ * host's bridge (a browser tab on the same path) they render nothing.
  */
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
-import { useAppApi, useLanguageGeneration } from '@kirocrew/app-sdk'
+import { useAppApi, useAppEvents, useLanguageGeneration } from '@kirocrew/app-sdk'
 import { X } from 'lucide-react'
 import { setTransport } from '../host/appFetch'
 import { currentLocale, i18nT, setLanguageOverride } from '../host/i18n'
 import { injectCss } from '../host/injectCss'
 import { getMochiConfig } from '../mochiApi'
-import { desktopBridge, listenForChanges, onChange, requestClose } from './bridge'
+import { desktopBridge, listenForChanges, noteChange, onChange, requestClose } from './bridge'
+import type { DesktopWindowBridge } from './types'
 import windowCss from './window.css?inline'
 
 /**
@@ -40,14 +41,8 @@ function useWindowLanguage(): string {
   return currentLocale()
 }
 
-/**
- * Children given as a function are drawn again on a language change, not mounted
- * again: what the person typed stays.
- */
-export function WindowRoot({ title, children }: {
-  title: string | (() => string)
-  children: ReactNode | (() => ReactNode)
-}) {
+/** What every window does on its first draw; the bridge is `null` outside the desktop app. */
+function useDesktopWindow(): { bridge: DesktopWindowBridge | null; language: string } {
   const [bridge] = useState(() => {
     injectCss('window', windowCss)
     return desktopBridge()
@@ -55,6 +50,9 @@ export function WindowRoot({ title, children }: {
   // Set during render so the first request a child makes already goes through it.
   setTransport(useAppApi())
   const language = useWindowLanguage()
+  // The gateway's word of a change, also one made in a browser or by Mochi itself.
+  useAppEvents('mochi:color-map-changed', () => noteChange('settings'))
+  useAppEvents('mochi:gallery-packs-changed', () => noteChange('packs'))
 
   useEffect(() => {
     if (!bridge) return
@@ -66,7 +64,24 @@ export function WindowRoot({ title, children }: {
       off()
     }
   }, [bridge])
+  return { bridge, language }
+}
 
+/** The root of the transparent window over a whole display. It has no frame of its own. */
+export function OverlayRoot({ children }: { children: (bridge: DesktopWindowBridge) => ReactNode }) {
+  const { bridge } = useDesktopWindow()
+  return bridge && <div className="mochi-overlay">{children(bridge)}</div>
+}
+
+/**
+ * Children given as a function are drawn again on a language change, not mounted
+ * again: what the person typed stays.
+ */
+export function WindowRoot({ title, children }: {
+  title: string | (() => string)
+  children: ReactNode | (() => ReactNode)
+}) {
+  const { bridge, language } = useDesktopWindow()
   if (!bridge) return null
   return (
     <div className="mochi-window">

@@ -1,6 +1,9 @@
-import { c as desktopBridge, l as onCloseRequest, n as WindowRoot, s as announceChange, t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-C_fij6LG.mjs";
-import { A as getStats, C as getMcpServers, F as updateSettings, L as appFetch, S as getBgUsage, T as getModels, _ as i18nT, h as fmtPercent, k as getSettings, n as moodLabel } from "./chunks/i18nKeys-BZupEelE.mjs";
-import { a as formatDate, c as shouldShowStat, i as formatCompanionTime, n as MODIFIER_GLYPHS, o as formatThinkingTime, s as getTopMoods, t as ELECTRON_MAP } from "./chunks/config-FTNgzLmg.mjs";
+import { d as desktopBridge, n as WindowRoot, p as onCloseRequest, u as announceChange } from "./chunks/WindowRoot-nKFMl5aw.mjs";
+import { E as getStats, N as appFetch, T as getSettings, _ as getBgUsage, b as getModels, f as i18nT, j as updateSettings, u as fmtPercent, v as getMcpServers } from "./chunks/builtinPacks-DJRSko--.mjs";
+import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-v36dXqNl.mjs";
+import { n as moodLabel } from "./chunks/i18nKeys-CMKVcPOm.mjs";
+import { a as formatDate, c as shouldShowStat, i as formatCompanionTime, n as MODIFIER_GLYPHS, o as formatThinkingTime, s as getTopMoods, t as ELECTRON_MAP } from "./chunks/config-C0g7i9i8.mjs";
+import { t as IS_MAC } from "./chunks/shortcut-lD9bXeqF.mjs";
 import { fmtNumber } from "@kirocrew/app-sdk";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Bell, BookOpen, Bot, Brain, Camera, Cat, ChevronDown, ChevronRight, Clock, EyeOff, Flame, Info, Keyboard, MessageCircle, MonitorSmartphone, Moon, MousePointer, Palette, PawPrint, Plug, Plus, Settings, Smile, Sun, X, Zap } from "lucide-react";
@@ -1268,7 +1271,6 @@ var MemoriesSection = ({ stats, petName }) => {
 * Mochi's shortcuts on this computer. The desktop app takes a chord only right
 * after the person pressed it, so one is bound when it is recorded, not on Save.
 */
-var IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 var MODIFIER_KEYS = {
 	Meta: IS_MAC ? "⌘" : "Win",
 	Control: "Ctrl",
