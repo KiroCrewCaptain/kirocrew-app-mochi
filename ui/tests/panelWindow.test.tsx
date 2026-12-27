@@ -192,14 +192,39 @@ describe('a picture from the snip window', () => {
     snip.postMessage({ picture, id: 7 })
     snip.postMessage({ picture, id: 7 })
     await settle()
-    expect(heard.slice(1)).toEqual([{ took: 7 }, { took: 7 }])
+    // Not taken yet: the snip window keeps it.
+    expect(heard).toEqual([{ ask: true }])
     expect(stubAttached).not.toHaveBeenCalled()
     await chatSays({ state: 'shown', mids: [] })
     await chatSays({ state: 'shown', mids: ['a'] })
     expect(names()).toEqual([['snip-7.png image/png']])
+    expect(heard.slice(1)).toEqual([{ took: 7 }])
+    snip.postMessage({ picture, id: 7 })
+    await settle()
+    expect(names()).toHaveLength(1)
+    expect(heard.slice(1)).toEqual([{ took: 7 }, { took: 7 }])
     snip.postMessage({ picture, id: 8 })
     await settle()
     expect(names()).toEqual([['snip-7.png image/png'], ['snip-8.png image/png']])
+  })
+
+  it('stays with the snip window when the chat closes before it took it', async () => {
+    const snip = new FakeChannel('mochi:snip')
+    const heard: unknown[] = []
+    snip.onmessage = ({ data }) => { heard.push(data) }
+    const first = await mount()
+    snip.postMessage({ picture, id: 7 })
+    await settle()
+    first.unmount()
+    expect(heard).toEqual([{ ask: true }])
+    // Opened again, it asks again and gets it.
+    await mount()
+    expect(heard).toEqual([{ ask: true }, { ask: true }])
+    snip.postMessage({ picture, id: 7 })
+    await settle()
+    await chatSays({ state: 'shown', mids: [] })
+    expect(names()).toEqual([['snip-7.png image/png']])
+    expect(heard.at(-1)).toEqual({ took: 7 })
   })
 })
 

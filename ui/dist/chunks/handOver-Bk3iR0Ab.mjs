@@ -5,7 +5,8 @@
 * from one origin in one session. Nothing is written to a file on the way.
 *
 * The chat window may be closed: it asks for a picture when it opens. The snip
-* window keeps the picture until the chat window says that it has it.
+* window keeps the picture until the chat has taken it. Any page of the dashboard's
+* origin in that session can hear the channel, as app pages can reach each other there.
 */
 var CHANNEL = "mochi:snip";
 /** Give *picture* to the chat window. Returns what ends the offer. */
@@ -26,18 +27,25 @@ function offerPicture(picture, onTaken) {
 	offer();
 	return () => channel.close();
 }
-/** Hear each picture once. Returns what ends it. */
+/** Hear each picture once; *attached* is called when the chat has it. Returns what ends it. */
 function takePictures(onPicture) {
 	const channel = new BroadcastChannel(CHANNEL);
 	let last = 0;
+	let took = 0;
+	const say = (message) => channel.postMessage(message);
 	channel.onmessage = ({ data }) => {
 		if (!("picture" in data)) return;
-		channel.postMessage({ took: data.id });
-		if (data.id === last) return;
+		if (data.id === last) {
+			if (took === last) say({ took });
+			return;
+		}
 		last = data.id;
-		onPicture(new File([data.picture], `snip-${data.id}.png`, { type: "image/png" }));
+		onPicture(new File([data.picture], `snip-${data.id}.png`, { type: "image/png" }), () => {
+			took = data.id;
+			say({ took });
+		});
 	};
-	channel.postMessage({ ask: true });
+	say({ ask: true });
 	return () => channel.close();
 }
 export { takePictures as n, offerPicture as t };

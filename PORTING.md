@@ -460,8 +460,11 @@ closes it.
 Mochi's windows load from one origin in the desktop app's one session, so a
 `BroadcastChannel` reaches from one to the other and takes a picture of any size.
 Nothing is written to a file on the way. The chat window asks for a picture when it
-opens, and the snip window, out of sight by then, keeps it until the chat window says
-that it has it. A chat window that does not open in the 90 seconds loses it.
+opens, and the snip window, out of sight by then, keeps it until the chat has taken
+it. A chat window that does not open in the 90 seconds loses it. Any page of the
+dashboard's origin in that session can hear the channel, another app's page included;
+app pages can reach each other there already. The built-in's way went through the
+shell, where no page could hear it.
 
 Differences a person can notice: none is intended. The surface's buttons and text are
 drawn without the dashboard's own stylesheet classes, so they may differ by a pixel.

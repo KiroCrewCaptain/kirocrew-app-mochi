@@ -2,7 +2,7 @@ import { D as markPinnedSeen, E as getWatchlist, M as appFetch, _ as getMochiMes
 import { a as CHAT, i as useChatState, n as MenuLine, o as useChatActions, r as MenuRow, t as Menu } from "./chunks/Menu-xbOxamEl.mjs";
 import { a as getMochiConfig, d as desktopBridge, f as onChange, n as WindowRoot, u as announceChange } from "./chunks/WindowRoot-BDURuYOv.mjs";
 import { a as watchKindLabel, i as stateLabel, n as moodLabel, o as watchPriorityLabel, s as watchStatusLabel } from "./chunks/i18nKeys-BQxzIWk7.mjs";
-import { n as takePictures } from "./chunks/handOver-NkD9DyTE.mjs";
+import { n as takePictures } from "./chunks/handOver-Bk3iR0Ab.mjs";
 import { t as fmtDateFields } from "./chunks/format-BYxk-9J5.mjs";
 import { t as PanelErrorBoundary } from "./chunks/PanelErrorBoundary-DNmhcTkG.mjs";
 import { t as useDialogFocusTrap } from "./chunks/useDialogFocusTrap-8_C9Jc-M.mjs";
@@ -35,10 +35,16 @@ function Chat() {
 	const shown = useRef(false);
 	const pictures = useRef([]);
 	const attachPictures = useCallback(() => {
-		if (shown.current && attach.current && pictures.current.length > 0) attach.current(pictures.current.splice(0));
+		if (!shown.current || !attach.current || pictures.current.length === 0) return;
+		const taken = pictures.current.splice(0);
+		attach.current(taken.map(({ file }) => file));
+		for (const { attached } of taken) attached();
 	}, []);
-	useEffect(() => takePictures((file) => {
-		pictures.current.push(file);
+	useEffect(() => takePictures((file, attached) => {
+		pictures.current.push({
+			file,
+			attached
+		});
 		attachPictures();
 	}), [attachPictures]);
 	const onStatus = useCallback((status) => {

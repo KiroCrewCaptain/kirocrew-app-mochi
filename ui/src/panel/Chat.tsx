@@ -23,12 +23,15 @@ export function Chat() {
   /** Filled by the chat; it takes files from the time it is shown. */
   const attach = useRef<((files: readonly File[]) => void) | null>(null)
   const shown = useRef(false)
-  const pictures = useRef<File[]>([])
+  const pictures = useRef<{ file: File; attached: () => void }[]>([])
   const attachPictures = useCallback(() => {
-    if (shown.current && attach.current && pictures.current.length > 0) attach.current(pictures.current.splice(0))
+    if (!shown.current || !attach.current || pictures.current.length === 0) return
+    const taken = pictures.current.splice(0)
+    attach.current(taken.map(({ file }) => file))
+    for (const { attached } of taken) attached()
   }, [])
-  useEffect(() => takePictures((file) => {
-    pictures.current.push(file)
+  useEffect(() => takePictures((file, attached) => {
+    pictures.current.push({ file, attached })
     attachPictures()
   }), [attachPictures])
 

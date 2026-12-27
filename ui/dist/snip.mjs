@@ -1,6 +1,6 @@
 import { t as OverlayRoot } from "./chunks/WindowRoot-BDURuYOv.mjs";
 import { n as PANEL, u as reportScreenshot } from "./chunks/useOverlay-D8TFebrZ.mjs";
-import { t as offerPicture } from "./chunks/handOver-NkD9DyTE.mjs";
+import { t as offerPicture } from "./chunks/handOver-Bk3iR0Ab.mjs";
 import { l as i18nT } from "./chunks/builtinPacks-BQiUOSnO.mjs";
 import { t as useDialogFocusTrap } from "./chunks/useDialogFocusTrap-8_C9Jc-M.mjs";
 import { n as useEscapeLayer, t as ESCAPE_PRIORITY } from "./chunks/useEscapeLayer-BYJa4_Ne.mjs";
