@@ -43,6 +43,7 @@ import logging
 import os
 import re
 import sys
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
@@ -329,6 +330,33 @@ def settings_mutation(data_dir: Path) -> Iterator[None]:
         os.close(fd)
 
 
+def _read_stored(data_dir: Path) -> dict[str, Any] | None:
+    """The stored settings object, or ``None`` when there is no file.
+
+    Raises ``ValueError`` for a damaged file (bad encoding, bad JSON, not an
+    object) and ``OSError`` for one that could not be read.
+    """
+    try:
+        # encoding= is mandatory: a pet name or persona may be non-ASCII and
+        # Windows would otherwise decode this file as cp1252 and raise.
+        text = settings_path(data_dir).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    raw = json.loads(text)
+    if not isinstance(raw, dict):
+        raise ValueError("settings must be an object")
+    return raw
+
+
+def _put_aside(path: Path) -> None:
+    """Move a damaged file to ``<name>.bak.<ms>`` beside it, never over an earlier one."""
+    stamp = time.time_ns() // 1_000_000
+    while os.path.lexists(f"{path}.bak.{stamp}"):
+        stamp += 1
+    os.replace(path, f"{path}.bak.{stamp}")
+    logger.warning("mochi: damaged settings kept as %s.bak.%s", path, stamp)
+
+
 def load_settings(data_dir: Path) -> dict[str, Any]:
     """Read settings, filling defaults for anything absent or unreadable.
 
@@ -336,18 +364,18 @@ def load_settings(data_dir: Path) -> dict[str, Any]:
     how the other ported readers treat their files (a broken settings file must
     not take the app down).
     """
-    path = settings_path(data_dir)
-    out = _base_defaults()
     try:
-        # encoding= is mandatory: a pet name or persona may be non-ASCII and
-        # Windows would otherwise decode this file as cp1252 and raise.
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return out
+        raw = _read_stored(data_dir)
     except (OSError, ValueError):
-        logger.warning("mochi: unreadable settings at %s — using defaults", path)
-        return out
-    if not isinstance(raw, dict):
+        logger.warning("mochi: unreadable settings at %s, using defaults", settings_path(data_dir))
+        raw = None
+    return _with_defaults(raw)
+
+
+def _with_defaults(raw: dict[str, Any] | None) -> dict[str, Any]:
+    """The settings in *raw*, with the default for each one absent or invalid."""
+    out = _base_defaults()
+    if raw is None:
         return out
     stored = raw.get("petInstance")
     # Only a non-empty string is meaningful; anything else means "unset".
@@ -415,6 +443,10 @@ def save_settings(data_dir: Path, updates: dict[str, Any]) -> dict[str, Any]:
 
     Unknown keys are dropped rather than persisted, so a stale or hostile client
     cannot grow the file with arbitrary content.
+
+    A damaged file is put aside before the new one is written. When the file
+    cannot be read, or not put aside, this raises ``OSError`` and writes nothing:
+    the settings in it would be lost.
     """
     # Lock the ENTIRE load-modify-write: two concurrent saves (e.g. a Settings
     # save and an Avatars save, both on worker threads) would otherwise read the
@@ -424,7 +456,12 @@ def save_settings(data_dir: Path, updates: dict[str, Any]) -> dict[str, Any]:
 
 
 def _save_settings_locked(data_dir: Path, updates: dict[str, Any]) -> dict[str, Any]:
-    current = load_settings(data_dir)
+    damaged = False
+    try:
+        current = _with_defaults(_read_stored(data_dir))
+    except ValueError:
+        damaged = True
+        current = _with_defaults(None)
     if "petInstance" in updates:
         value = updates["petInstance"]
         if value is None or value == "":
@@ -538,5 +575,7 @@ def _save_settings_locked(data_dir: Path, updates: dict[str, Any]) -> dict[str, 
         current["allowMcpServers"] = len(current["extraMcpServers"]) > 0
 
     data_dir.mkdir(parents=True, exist_ok=True)
+    if damaged:
+        _put_aside(settings_path(data_dir))
     atomic_write(settings_path(data_dir), json.dumps(current, indent=2), mode=0o600)
     return current

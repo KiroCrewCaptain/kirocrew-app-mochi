@@ -13,6 +13,7 @@ differential ones. What matters:
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -415,6 +416,78 @@ class TestCrossPlatformAccelerators:
         assert set(_default_shortcuts()) == set(SHORTCUT_ACTIONS)
 
 
+DAMAGED = [b"{not json", b'{"petName": "\xff"}', b'["a", "list"]', b""]
+
+
+def _kept(data_dir: Path) -> list[Path]:
+    return sorted(data_dir.glob("mochi-settings.json.bak.*"))
+
+
+class TestDamagedFile:
+    """A save must not write over settings it could not read."""
+
+    @pytest.mark.parametrize("content", DAMAGED)
+    def test_a_save_puts_the_damaged_file_aside_first(self, tmp_path, content) -> None:
+        settings_path(tmp_path).write_bytes(content)
+        settings_path(tmp_path).chmod(0o600)
+
+        assert save_settings(tmp_path, {"petName": "Biscuit"})["petName"] == "Biscuit"
+
+        assert load_settings(tmp_path)["petName"] == "Biscuit"
+        (kept,) = _kept(tmp_path)
+        assert kept.read_bytes() == content
+        if platform_compat.IS_POSIX:
+            assert kept.stat().st_mode & 0o777 == 0o600
+
+    def test_an_earlier_copy_is_never_overwritten(self, tmp_path, monkeypatch) -> None:
+        from mochi import settings as mod
+
+        monkeypatch.setattr(mod.time, "time_ns", lambda: 5_000_000)
+        for content in (b"{first", b"{second"):
+            settings_path(tmp_path).write_bytes(content)
+            save_settings(tmp_path, {"petName": "Biscuit"})
+        assert [p.read_bytes() for p in _kept(tmp_path)] == [b"{first", b"{second"]
+
+    def test_a_file_that_cannot_be_read_fails_the_save(self, tmp_path, monkeypatch) -> None:
+        save_settings(tmp_path, {"petName": "Biscuit"})
+        before = settings_path(tmp_path).read_bytes()
+        real_read = Path.read_text
+
+        def refuse(self, *args, **kwargs):
+            if self.name == settings_path(tmp_path).name:
+                raise PermissionError("locked")
+            return real_read(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", refuse)
+        with pytest.raises(PermissionError):
+            save_settings(tmp_path, {"language": "de"})
+        assert settings_path(tmp_path).read_bytes() == before
+        assert _kept(tmp_path) == []
+
+    def test_a_file_that_cannot_be_put_aside_fails_the_save(self, tmp_path, monkeypatch) -> None:
+        settings_path(tmp_path).write_bytes(b"{not json")
+        real_replace = os.replace
+
+        def refuse(src, dst, **kwargs):
+            if ".bak." in str(dst):
+                raise PermissionError("held open")
+            return real_replace(src, dst, **kwargs)
+
+        monkeypatch.setattr(os, "replace", refuse)
+        with pytest.raises(PermissionError):
+            save_settings(tmp_path, {"petName": "Biscuit"})
+        assert settings_path(tmp_path).read_bytes() == b"{not json"
+
+    @pytest.mark.parametrize("content", DAMAGED)
+    def test_a_read_or_a_rejected_save_leaves_the_file_alone(self, tmp_path, content) -> None:
+        settings_path(tmp_path).write_bytes(content)
+        assert load_settings(tmp_path)["petName"] == ""
+        with pytest.raises(ValueError):
+            save_settings(tmp_path, {"petName": 42})
+        assert settings_path(tmp_path).read_bytes() == content
+        assert _kept(tmp_path) == []
+
+
 class TestSettingsConcurrency:
     """The load-modify-write in ``save_settings`` must be serialised by the
     cross-process lock so two concurrent saves cannot drop each other's update.
@@ -429,17 +502,17 @@ class TestSettingsConcurrency:
         data_dir = tmp_path
         save_settings(data_dir, {"petName": "seed"})
 
-        real_load = mod.load_settings
+        real_load = mod._with_defaults
 
-        def slow_load(dd):
+        def slow_load(raw):
             # Widen the read->write window so the two RMW sequences overlap;
             # this runs INSIDE the lock, so the lock (if held) forces them to
             # serialise instead of both reading the same stale snapshot.
-            result = real_load(dd)
+            result = real_load(raw)
             time.sleep(0.2)
             return result
 
-        monkeypatch.setattr(mod, "load_settings", slow_load)
+        monkeypatch.setattr(mod, "_with_defaults", slow_load)
 
         errors: list[Exception] = []
 
