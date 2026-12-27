@@ -240,6 +240,19 @@
         "Автономное ядро полностью внутри процесса — без второго приложения и без дополнительной среды выполнения"
       ]
     },
+    "tr": {
+      "displayName": "Mochi",
+      "description": "Ekranınızda yaşayan bir masaüstü arkadaşı. Mochi kendi panelinde sohbet eder, sizin için sayfaları ve akışları izler, gününü programınıza göre planlar, birlikte geçirdiğiniz zamanı hatırlar ve yalnızca gerçekten bir şey değiştiğinde omzunuza dokunur.",
+      "pageLabel": "Mochi",
+      "highlights": [
+        "Masaüstünüzde süzülen bir evcil hayvan penceresi: saydam, tıklamaları geçiren ve hep yanınızda",
+        "Güvenilirlik garantili izleme listesi: zamanı gelince denetim, hata sonrası giderek uzayan bekleme, en az bir kez bildirim",
+        "Kendi görev kuyruğunu planlar ve yeniden planlar; belirlenimci hareketler ve ruh hâlleri hiç token harcamaz",
+        "İlişkinizi hatırlar: seriler, en yoğun günler ve tam bir kez kutlanan dönüm noktaları",
+        "Tasarımı gereği sessiz: bildirimler birleştirilir, sessiz mod onları bekletir, toplantılara saygı gösterilir",
+        "Özerk çekirdek tümüyle aynı süreçte çalışır: ikinci bir uygulama veya ek çalışma ortamı yoktur"
+      ]
+    },
     "zh-CN": {
       "displayName": "Mochi",
       "description": "一个住在你屏幕上的桌面伙伴。Mochi 在自己的面板里聊天，替你盯着网页和信息源，按你的日程规划一天。它记得你们相处的点滴，只在确实有变化时才拍你肩膀。",
