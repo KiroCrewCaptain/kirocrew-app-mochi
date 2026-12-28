@@ -144,9 +144,9 @@ describe('its place', () => {
     expect(regions()).toEqual([{ x: 300, y: 400, width: SIZE, height: SIZE }])
   })
 
-  it.each([null, { x: 'a' as unknown as number, y: 1 }])('is the bottom right the first time: %j', async (at) => {
+  it.each([null, { x: 'a' as unknown as number, y: 1 }])('is beside the chat the first time: %j', async (at) => {
     await mount(at)
-    expect(spot()).toEqual([window.innerWidth - SIZE - 80, window.innerHeight - SIZE - 120])
+    expect(spot()).toEqual([window.innerWidth - SIZE - 460, window.innerHeight - SIZE - 120])
     expect(sent('/peeking')).toEqual([{ peeking: false }])
   })
 
