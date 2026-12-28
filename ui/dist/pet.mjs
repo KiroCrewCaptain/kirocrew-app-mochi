@@ -36,10 +36,12 @@ function settle(at) {
 		y
 	};
 }
-/** The bottom right, clear of the side and of the Dock. */
+/** What the chat takes at the bottom right: its width in `app.json`, and a gap. */
+var CHAT_SPACE = 460;
+/** Beside the chat, which opens with the first pet, and clear of the Dock. */
 function startPoint() {
 	return {
-		x: Math.max(0, window.innerWidth - 128 - 80),
+		x: Math.max(0, window.innerWidth - 128 - CHAT_SPACE),
 		y: Math.max(0, window.innerHeight - 128 - 120)
 	};
 }

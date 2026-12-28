@@ -35,9 +35,12 @@ export function settle(at: Point): Point {
   return { x: edge === null ? x : edge === 'left' ? 0 : window.innerWidth - PET_SIZE, y }
 }
 
-/** The bottom right, clear of the side and of the Dock. */
+/** What the chat takes at the bottom right: its width in `app.json`, and a gap. */
+const CHAT_SPACE = 420 + 40
+
+/** Beside the chat, which opens with the first pet, and clear of the Dock. */
 function startPoint(): Point {
-  return { x: Math.max(0, window.innerWidth - PET_SIZE - 80), y: Math.max(0, window.innerHeight - PET_SIZE - 120) }
+  return { x: Math.max(0, window.innerWidth - PET_SIZE - CHAT_SPACE), y: Math.max(0, window.innerHeight - PET_SIZE - 120) }
 }
 
 const POSITION_KEY = 'mochi:pet-position'
