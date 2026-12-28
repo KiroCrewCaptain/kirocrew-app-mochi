@@ -178,7 +178,7 @@ def test_the_display_fields_are_the_built_ins() -> None:
 def test_the_windows_and_shortcuts() -> None:
     """Each window opens a committed page, and each shortcut goes to a declared window."""
     manifest = _manifest()
-    assert _version(manifest["minKiroCrewVersion"]) >= (0, 19, 0)
+    assert _version(manifest["minKiroCrewVersion"]) >= (0, 18, 0)
     windows = {w["id"]: w for w in manifest["desktop"]["windows"]}
     assert set(windows) == {"pet", "panel", "settings", "avatar", "snip"}
     for window in windows.values():

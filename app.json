@@ -1,7 +1,7 @@
 {
   "name": "mochi",
   "version": "0.2.0",
-  "minKiroCrewVersion": "0.19.0",
+  "minKiroCrewVersion": "0.18.0",
   "displayName": "Mochi",
   "description": "A desktop companion that lives on your screen. Mochi chats through its own panel, watches pages and feeds for you, plans its own day around your schedule, remembers your time together, and taps you on the shoulder only when something actually changed.",
   "author": "kirocrew",
