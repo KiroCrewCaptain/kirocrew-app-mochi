@@ -1,6 +1,7 @@
 {
   "name": "mochi",
-  "version": "0.1.4",
+  "version": "0.2.0",
+  "minKiroCrewVersion": "0.18.0",
   "displayName": "Mochi",
   "description": "A desktop companion that lives on your screen. Mochi chats through its own panel, watches pages and feeds for you, plans its own day around your schedule, remembers your time together, and taps you on the shoulder only when something actually changed.",
   "author": "kirocrew",
@@ -64,6 +65,27 @@
       "screenCapture",
       "localFiles",
       "gatewayChoice"
+    ],
+    "chatLaunch": {
+      "keyPrefix": "mochi-",
+      "agents": [
+        "mochi"
+      ],
+      "ownKey": true
+    }
+  },
+  "desktop": {
+    "windows": [
+      {"id": "pet", "entry": "dist/pet.mjs", "kind": "overlay", "displays": "all", "openOnEnable": true},
+      {"id": "panel", "entry": "dist/panel.mjs", "kind": "panel", "width": 420, "height": 600, "position": "bottom-right"},
+      {"id": "settings", "entry": "dist/settings.mjs", "kind": "panel", "width": 580, "height": 620, "position": "center"},
+      {"id": "avatar", "entry": "dist/avatar.mjs", "kind": "panel", "width": 800, "height": 600, "position": "center"},
+      {"id": "snip", "entry": "dist/snip.mjs", "kind": "overlay"}
+    ],
+    "shortcuts": [
+      {"id": "toggle-window", "accelerator": "Alt+Shift+M", "platformAccelerators": {"macos": "CommandOrControl+Shift+M"}, "window": "pet"},
+      {"id": "hide-all", "accelerator": "Alt+Shift+H", "platformAccelerators": {"macos": "CommandOrControl+Shift+H"}, "window": "pet"},
+      {"id": "screen-capture", "accelerator": "Alt+Shift+X", "platformAccelerators": {"macos": "CommandOrControl+Shift+X"}, "window": "snip"}
     ]
   },
   "ui": {

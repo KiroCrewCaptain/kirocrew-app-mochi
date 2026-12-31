@@ -90,10 +90,9 @@ running.</sub>
 4. The app installs switched off. Choose **Enable** on its page. It then shows
    up under **Apps** in the sidebar and in **Apps → Library**.
 
-Mochi works on macOS, Windows and Linux. It needs a Kiro Crew recent enough to
-offer App Kit level 28; on an older one Mochi reports that Kiro Crew needs an
-update and does not start. The pet and its chat panel appear only
-in the **Kiro Crew desktop app**; in a browser you get the Mochi page. Kiro Crew
+Mochi works on macOS, Windows and Linux. It needs Kiro Crew 0.18.0 or
+newer; on an older one you keep the Mochi you have. The pet and its chat panel
+appear only in the **Kiro Crew desktop app**; in a browser you get the Mochi page. Kiro Crew
 must already be able to chat: if ordinary chats work, Mochi's chats and
 background checks work too, and they use your model the same way a chat does.
 Planning around your schedule needs a calendar tool connected to Kiro Crew.
@@ -136,7 +135,7 @@ memories yet. Start by adding one thing to watch.
   `petdex.dev`. Nothing else.
 - **Turn it off:** **Apps → Library**, open the **⋯** menu on Mochi, choose
   **Disable**. The pet goes away and your data is kept.
-- **Reset it:** from Kiro Crew 0.19.0 on, only the owner of the machine can reset
+- **Reset it:** from Kiro Crew 0.18.0 on, only the owner of the machine can reset
   Mochi.
 - **Remove it:** the same menu, **Uninstall**. **Keep app data** is ticked by
   default; untick it to delete the data too.
